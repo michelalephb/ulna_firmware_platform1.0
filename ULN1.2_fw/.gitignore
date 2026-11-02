@@ -1,0 +1,29 @@
+
+#Build artifacts for all configuration
+*.a
+*.d
+*.o
+*.su
+*.cyclo
+*.mk
+
+*.list
+*.map
+*.elf
+*.obj
+*.hex
+*.bin
+*.exe
+
+# Automatically generated makefile should be skipped
+makefile
+
+# STM32CubeIDE
+.metadata/
+.settings/
+.prefs/
+# Keep generated files (like ./Drivers) to have complete build file snapshots
+
+# Other
+*.tmp*
+Backup/
