@@ -188,6 +188,9 @@ void SystemInit(void)
   /* Configure the Vector Table location add offset address ------------------*/
 #if defined(USER_VECT_TAB_ADDRESS)
   SCB->VTOR = VECT_TAB_BASE_ADDRESS | VECT_TAB_OFFSET; /* Vector Table Relocation in Internal SRAM */
+#else
+  extern size_t __ISR_VECTOR_TABLE_START;
+  SCB->VTOR = (size_t) &__ISR_VECTOR_TABLE_START;
 #endif /* USER_VECT_TAB_ADDRESS */
 }
 

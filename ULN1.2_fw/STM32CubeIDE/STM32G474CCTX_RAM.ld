@@ -55,7 +55,8 @@ SECTIONS
   /* The startup code into "RAM" Ram type memory */
   .isr_vector :
   {
-    . = ALIGN(4);
+    . = ALIGN(0x200);
+    __ISR_VECTOR_TABLE_START = .;
     KEEP(*(.isr_vector)) /* Startup code */
     . = ALIGN(4);
   } >RAM
