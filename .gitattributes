@@ -1,0 +1,4 @@
+# CubeMX file ending fir for windows
+ULN1.2_fw/Drivers/**/*.c text eol=lf
+ULN1.2_fw/Drivers/**/*.h text eol=lf
+ULN1.2_fw/Drivers/**/*.txt text eol=lf
