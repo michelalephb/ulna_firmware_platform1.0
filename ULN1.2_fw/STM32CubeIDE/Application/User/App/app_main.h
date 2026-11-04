@@ -1,0 +1,6 @@
+#ifndef APPLICATION_USER_APP_APP_MAIN_H_
+#define APPLICATION_USER_APP_APP_MAIN_H_
+
+void app_main(void);
+
+#endif /* APPLICATION_USER_APP_APP_MAIN_H_ */
