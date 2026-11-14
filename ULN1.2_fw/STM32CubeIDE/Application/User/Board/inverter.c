@@ -1,7 +1,7 @@
 // #include "stm32g4xx_hal_hrtim.h"
-#include <Board/inverter.h>
 #include "main.h"
 #include "App/common.h"
+#include "Board/inverter.h"
 #include "Board/board.h"
 
 #define MASTER_PERIOD_MAX (0xFFF0)
@@ -10,8 +10,10 @@
 
 extern HRTIM_HandleTypeDef hhrtim1;
 
-static float configured_frequency_khz;
-static float configured_deadtime_ns;
+static volatile float configured_deadtime_ns;
+static volatile float configured_pwm_frequency_khz;
+static volatile float desired_adc_isr_frequency_khz = 25.0f; // PWM freq / prescaler
+static volatile float current_adc_isr_frequency_khz; // Target to compute prescaler
 
 void inv_pwm_start_counters(void) {
 	uint32_t timer_mask = HRTIM_TIMERID_MASTER |
@@ -60,6 +62,25 @@ static inline void hrtim_set_duty_raw(uint32_t timer_index, uint16_t duty) {
 	// Optimized division by DUTY_U16_MAX. Introduces by 1 error but timers can't reach MAX value anyway due to dead-time
 	uint32_t compare = (period * (uint32_t) duty) >> 16;
 	__HAL_HRTIM_SetCompare(&hhrtim1, timer_index, HRTIM_COMPAREUNIT_1, compare);
+}
+
+static void adjust_isr_prescaler(float pwm_freq_khz) {
+	float desired_frequency_khz = desired_adc_isr_frequency_khz;
+	for (size_t adc_prescaler = 0; adc_prescaler < 0xffff; adc_prescaler++) {
+		// Ability to emit an ADC trigger only once per x pulses of the source event (x= post scaler + 1)
+		float isr_frequency = pwm_freq_khz / (1 + adc_prescaler);
+		// Find closer prescaler even if ISR frequency is higher than desired
+		float isr_frequency_next = pwm_freq_khz / (1 + adc_prescaler + 1);
+		float frequency_error = isr_frequency - desired_frequency_khz;
+		float frequency_error_next = isr_frequency_next - desired_frequency_khz;
+		if (ABS(frequency_error) < ABS(frequency_error_next)) {
+			current_adc_isr_frequency_khz = isr_frequency;
+			if (HAL_HRTIM_ADCPostScalerConfig(&hhrtim1, HRTIM_ADCTRIGGER_1, adc_prescaler) != HAL_OK) {
+				Error_Handler();
+			}
+			break;
+		}
+	}
 }
 
 bool inv_pwm_set_duty_percent(INV_PWM_CH channel, float duty_percent) {
@@ -200,6 +221,11 @@ bool inv_set_freq(float f_khz) {
 	pTimeBaseCfg.Mode = HRTIM_MODE_CONTINUOUS;
 	pTimeBaseCfg.RepetitionCounter = 0x0;
 
+	configured_pwm_frequency_khz = MAIN_CLK_MHZ * prescaler_val * 1000.0f / (float) master_period_reg;
+	// Adjust the ISR prescaler before changing PWM frequency to prevent excessive
+	// interrupt rates from starving later code (for example, when increasing 30 kHz to 500 kHz).
+	adjust_isr_prescaler(configured_pwm_frequency_khz);
+
 	/*
 	 RM 28.3.6 Up-down counting mode
 	 The period in HRTIM_PERxR must be preloaded (or static) in up-down mode. It can be
@@ -241,15 +267,20 @@ bool inv_set_freq(float f_khz) {
 	if (HAL_HRTIM_TimeBaseConfig(&hhrtim1, HRTIM_TIMERINDEX_TIMER_C, &pTimeBaseCfg) != HAL_OK) {
 		Error_Handler();
 	}
-	configured_frequency_khz = MAIN_CLK_MHZ * prescaler_val * 1000.0f / (float) master_period_reg;
+
 	return true;
 }
 
 float inv_get_freq_khz(void) {
 	// Little shortcut to avoid dealing with prescaler
-	return configured_frequency_khz;
+	return configured_pwm_frequency_khz;
 }
 
 float inv_get_deadtime(void) {
 	return configured_deadtime_ns;
 }
+
+void inv_set_gate_driver_enabled(bool active) {
+	HAL_GPIO_WritePin(MCU_STB_GPIO_Port, MCU_STB_Pin, active ? GPIO_PIN_SET : GPIO_PIN_RESET);
+}
+

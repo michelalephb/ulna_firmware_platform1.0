@@ -1,7 +1,8 @@
-#include <Board/inverter.h>
-#include "Board/board.h"
 #include "main.h"
 #include "App/app_main.h"
+#include "Board/inverter.h"
+#include "Board/board.h"
+#include "Board/sensors.h"
 
 extern HRTIM_HandleTypeDef hhrtim1;
 
@@ -9,6 +10,7 @@ volatile bool debug_pwm_drv_en_pin_enabled = true;
 volatile bool debug_pwm_ch1_enabled = true;
 volatile bool debug_pwm_ch2_enabled = true;
 volatile bool debug_pwm_ch3_enabled = true;
+
 volatile float debug_pwm_ch1_duty_percent = 80.0f;
 volatile float debug_pwm_ch2_duty_percent = 80.0f;
 volatile float debug_pwm_ch3_duty_percent = 80.0f;
@@ -26,18 +28,22 @@ static bool previous_pwm_drv_en_pin_enabled = true;
 static bool previous_pwm_ch1_enabled = true;
 static bool previous_pwm_ch2_enabled = true;
 static bool previous_pwm_ch3_enabled = true;
+
 static float previous_pwm_ch1_duty_percent = -1.0f;
 static float previous_pwm_ch2_duty_percent = -1.0f;
 static float previous_pwm_ch3_duty_percent = -1.0f;
-static float previous_pwm_frequency_khz = 100.0f;
-static float previous_pwm_deadtime_ns = 100.0f;
+static float previous_pwm_frequency_khz = -1.0f;
+static float previous_pwm_deadtime_ns = -1.0f;
+
+SensorReadings sensor_readings = { 0 };
+SensorReadings _sensor_readings = { 0 };
 
 void app_main(void) {
 	// The master reset event overwrites these values; they are for sync testing.
 	__HAL_HRTIM_SetCounter(&hhrtim1, HRTIM_TIMERINDEX_TIMER_A, 0x2000);
 	__HAL_HRTIM_SetCounter(&hhrtim1, HRTIM_TIMERINDEX_TIMER_B, 0x3000);
 	__HAL_HRTIM_SetCounter(&hhrtim1, HRTIM_TIMERINDEX_TIMER_C, 0x4000);
-
+	board_init();
 	inv_set_gate_driver_enabled(true);
 	HAL_Delay(500);
 	inv_pwm_start_counters(); // test: output inactive
@@ -107,6 +113,14 @@ void app_main(void) {
 			readback_debug_pwm_deadtime_ns = inv_get_deadtime();
 			previous_pwm_deadtime_ns = debug_pwm_deadtime_ns;
 		}
-		HAL_Delay(100);
+		// todo debug low pas filter
+		_sensor_readings = board_sensors_read();
+		float *source = &_sensor_readings.bus_voltage_v;
+		float *end = &_sensor_readings.phase_w_temperature_c;
+		float *dst = &sensor_readings.bus_voltage_v;
+		for (; source <= end; source++, dst++) {
+			*dst += (*source - *dst) / 16;
+		}
+		HAL_Delay(50);
 	}
 }

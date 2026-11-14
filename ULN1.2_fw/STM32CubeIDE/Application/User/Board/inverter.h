@@ -10,6 +10,7 @@ typedef enum INV_PWM_CH {
 
 // Enable preconfigured counters. Dont forget to call also a inv_pwm_enable_channel_all
 void inv_pwm_start_counters(void);
+void inv_set_gate_driver_enabled(bool active);
 
 bool inv_pwm_enable_channel(INV_PWM_CH channel);
 bool inv_pwm_disable_channel(INV_PWM_CH channel);

@@ -2,10 +2,45 @@
 #define BOARD
 
 #include <stdbool.h>
+#include <stdint.h>
 
-#define MAIN_CLK_MHZ (160)
+#define MAIN_CLK_MHZ       (160)
 
-void inv_set_gate_driver_enabled(bool active);
+#define ADC_REF_V          (3.33f)
+#define ADC_MAX_COUNT       (4096U)
+#define ADC_REF_MIDPOINT    (ADC_REF_V / 2.0f)
+#define ADC_REF_MIDPOINT_RAW    (ADC_MAX_COUNT / 2)
+
+#define VOLTAGE_DIVIDER_SCALE(r_high_ohm, r_low_ohm) \
+	(((r_high_ohm) + (r_low_ohm)) / (r_low_ohm))
+#define INA_SCALE(opamp_gain, shunt_resistance_ohm) \
+	(1.0f / ((opamp_gain) * (shunt_resistance_ohm)))
+
+#define BOARD_BUS_DIV_R_HIGH_OHM (200000.0f)
+#define BOARD_BUS_DIV_R_LOW_OHM  (10000.0f)
+
+#define BOARD_BUS_CURRENT_OPAMP_GAIN         (100.0f)
+#define BOARD_PHASE_CURRENT_OPAMP_GAIN       (20.0f)
+#define BOARD_CURRENT_SHUNT_RESISTANCE_OHM   (0.001f)
+
+typedef struct {
+	/* Keep fields in ADC/rank order for DMA; member order may change in future board revisions. */
+	uint16_t u_ia; /* adc1_ch1 */
+	uint16_t u_temp; /* adc1_ch3 */
+	uint16_t v_temp; /* adc1_ch4 */
+	uint16_t mcu_temp; /* adc1_ch16 */
+	uint16_t v_ia; /* adc2_ch2 */
+	uint16_t motor_temp; /* adc2_ch12 */
+	uint16_t w_temp; /* adc2_ch17 */
+	uint16_t bus_v; /* adc3_ch1 */
+	uint16_t bus_ia; /* adc3_ch12 */
+	uint16_t mcu_vbat; /* adc3_ch17 */
+	uint16_t mcu_vrefint; /* adc3_ch18 */
+} adc_raw_measurements_t;
+
+extern adc_raw_measurements_t adc_raw_measurements;
+
+void board_init(void);
 void board_set_status_led(bool active);
 
 #endif /* BOARD */
