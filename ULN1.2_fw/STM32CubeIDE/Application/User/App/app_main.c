@@ -37,6 +37,8 @@ static float previous_pwm_deadtime_ns = -1.0f;
 
 SensorReadings sensor_readings = { 0 };
 SensorReadings _sensor_readings = { 0 };
+CanHeader can_header = { .addr = 0x110, .dlc = 4, .extended = 1, .remote = 0 };
+uint32_t can_tx_cnt;
 
 void app_main(void) {
 	// The master reset event overwrites these values; they are for sync testing.
@@ -54,6 +56,7 @@ void app_main(void) {
 	inv_pwm_enable_channel_all();
 
 	board_set_status_led(true);
+	board_can_init();
 
 	while (1) {
 		if (debug_pwm_drv_en_pin_enabled != previous_pwm_drv_en_pin_enabled) {
@@ -120,6 +123,25 @@ void app_main(void) {
 		float *dst = &sensor_readings.bus_voltage_v;
 		for (; source <= end; source++, dst++) {
 			*dst += (*source - *dst) / 16;
+		}
+		// CAN TX test
+		volatile size_t tx_ok = 0;
+		volatile uint8_t test[8];
+		static size_t can_prescaler = 0;
+		uint32_t payload;
+		can_header.dlc = sizeof(payload);
+		if (can_prescaler++ > 10) {
+			can_prescaler = 0;
+			tx_ok = 0;
+			for (size_t i = 0; i < 8; i++) {
+				payload = i << 24 | can_tx_cnt; // frame on wire order test
+				test[i] = board_can_get_tx_queue_free_level();
+				if (board_can_send(can_header, (uint8_t*) &payload)) {
+					tx_ok++; // 3
+					test[i] += 0x80;
+				}
+			}
+			can_tx_cnt++;
 		}
 		HAL_Delay(50);
 	}

@@ -43,4 +43,17 @@ extern adc_raw_measurements_t adc_raw_measurements;
 void board_init(void);
 void board_set_status_led(bool active);
 
+/******** FDCAN INTERFACE ********/
+
+typedef struct {
+	uint32_t addr :29;
+	uint32_t extended :1;
+	uint32_t remote :1;
+	uint32_t dlc;
+} CanHeader;
+
+void board_can_init();
+bool board_can_send(CanHeader header, uint8_t *data);
+uint32_t board_can_get_tx_queue_free_level();
+
 #endif /* BOARD */

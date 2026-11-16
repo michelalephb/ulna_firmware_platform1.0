@@ -6,6 +6,7 @@ extern ADC_HandleTypeDef hadc1;
 extern ADC_HandleTypeDef hadc2;
 extern ADC_HandleTypeDef hadc3;
 extern HRTIM_HandleTypeDef hhrtim1;
+extern FDCAN_HandleTypeDef hfdcan1;
 
 adc_raw_measurements_t adc_raw_measurements;
 // clang-format off
@@ -140,4 +141,45 @@ void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
 		tst->start_time = hat_ticks;
 		tst->isr_count = 0;
 	}
+}
+
+void board_can_init() {
+	HAL_FDCAN_Start(&hfdcan1);
+	HAL_FDCAN_ActivateNotification(&hfdcan1, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
+}
+
+bool board_can_send(CanHeader header, uint8_t *data) {
+	FDCAN_TxHeaderTypeDef TxHeader;
+	TxHeader.Identifier = header.addr;
+	TxHeader.IdType = header.extended ? FDCAN_EXTENDED_ID : FDCAN_STANDARD_ID;
+	TxHeader.TxFrameType = header.remote ? FDCAN_REMOTE_FRAME : FDCAN_DATA_FRAME;
+	TxHeader.DataLength = header.dlc;
+	TxHeader.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
+	TxHeader.BitRateSwitch = FDCAN_BRS_OFF;
+	TxHeader.FDFormat = FDCAN_CLASSIC_CAN; // FDCAN_FD_CAN
+	// TxHeader.RTR = CAN_RTR_DATA;
+	TxHeader.TxEventFifoControl = FDCAN_NO_TX_EVENTS;
+	TxHeader.MessageMarker = 0; //msg user identifier
+	return HAL_FDCAN_AddMessageToTxFifoQ(&hfdcan1, &TxHeader, data) == HAL_OK;
+}
+
+uint32_t board_can_get_tx_queue_free_level() {
+	return HAL_FDCAN_GetTxFifoFreeLevel(&hfdcan1);
+}
+
+// Example RX handler
+FDCAN_RxHeaderTypeDef pRxHeader;
+uint8_t can_rx_data[64];
+HAL_StatusTypeDef can_rx_ret;
+uint32_t can_rx_fifo0; // can hold 3 FD frames
+uint32_t can_rx_fifo1; // not configured, probably can hold another 3 FD frames
+uint32_t can_tx_fifo; // also can hold 3 FD frames
+
+void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs) {
+	(void) hfdcan; // Only one CAN instance used
+	(void) RxFifo0ITs; // Only one FIFO used
+	can_tx_fifo = HAL_FDCAN_GetTxFifoFreeLevel(&hfdcan1);
+	can_rx_fifo0 = HAL_FDCAN_GetRxFifoFillLevel(&hfdcan1, FDCAN_RX_FIFO0);
+	can_rx_fifo1 = HAL_FDCAN_GetRxFifoFillLevel(&hfdcan1, FDCAN_RX_FIFO1);
+	can_rx_ret = HAL_FDCAN_GetRxMessage(&hfdcan1, FDCAN_RX_FIFO0, &pRxHeader, can_rx_data);
 }
