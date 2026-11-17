@@ -284,3 +284,11 @@ void inv_set_gate_driver_enabled(bool active) {
 	HAL_GPIO_WritePin(MCU_STB_GPIO_Port, MCU_STB_Pin, active ? GPIO_PIN_SET : GPIO_PIN_RESET);
 }
 
+void inv_start_pwms_and_bootstrap() {
+	inv_set_gate_driver_enabled(true);
+	HAL_Delay(50);
+	inv_pwm_start_counters();
+	inv_set_duty_fast(0, 0, 0);	// Precharge bootstrap cap in high side GAN driver
+	inv_pwm_enable_channel_all(); // todo disable foc
+	HAL_Delay(50);
+}

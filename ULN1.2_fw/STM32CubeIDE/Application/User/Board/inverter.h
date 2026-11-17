@@ -1,5 +1,5 @@
-#ifndef HRTIM
-#define HRTIM
+#ifndef INVERTER
+#define INVERTER
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -8,7 +8,13 @@ typedef enum INV_PWM_CH {
 	INV_PWM_CH1 = 1, INV_PWM_CH2 = 2, INV_PWM_CH3 = 4
 } INV_PWM_CH;
 
-// Enable preconfigured counters. Dont forget to call also a inv_pwm_enable_channel_all
+// WARN!! Invalid timer startup sequence can burn gate driver. Remember to precharge bootstrap capacitors
+
+// Configure PWM deadtime and frequency before (to override default CubeMX settings)
+void inv_start_pwms_and_bootstrap(); // Also charge driver bootstrap cap 
+
+// Enable preconfigured counters. 
+// Dont forget to call also a inv_pwm_enable_channel_all and enable gate driver
 void inv_pwm_start_counters(void);
 void inv_set_gate_driver_enabled(bool active);
 
@@ -28,4 +34,4 @@ float inv_get_deadtime(void);
 bool inv_set_freq(float f_khz);
 float inv_get_freq_khz(void);
 
-#endif /* HRTIM */
+#endif /* INVERTER */

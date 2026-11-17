@@ -47,15 +47,7 @@ void app_main(void) {
 	__HAL_HRTIM_SetCounter(&hhrtim1, HRTIM_TIMERINDEX_TIMER_B, 0x3000);
 	__HAL_HRTIM_SetCounter(&hhrtim1, HRTIM_TIMERINDEX_TIMER_C, 0x4000);
 	board_init();
-	inv_set_gate_driver_enabled(true);
-	HAL_Delay(500);
-	inv_pwm_start_counters(); // test: output inactive
-	inv_pwm_enable_channel_all();
-	inv_pwm_disable_channel(INV_PWM_CH1);
-	inv_pwm_disable_channel(INV_PWM_CH2);
-	inv_pwm_disable_channel(INV_PWM_CH3);
-	inv_pwm_enable_channel_all();
-
+	inv_start_pwms_and_bootstrap();
 	board_set_status_led(true);
 	board_can_init();
 	encoders_start(187); // Max from datasheet due to high signal noise. BW:16hz
