@@ -3,6 +3,7 @@
 #include "Board/inverter.h"
 #include "Board/board.h"
 #include "Board/sensors.h"
+#include "Board/encoders.h"
 
 extern HRTIM_HandleTypeDef hhrtim1;
 
@@ -57,6 +58,7 @@ void app_main(void) {
 
 	board_set_status_led(true);
 	board_can_init();
+	encoders_start(187); // Max from datasheet due to high signal noise. BW:16hz
 
 	while (1) {
 		if (debug_pwm_drv_en_pin_enabled != previous_pwm_drv_en_pin_enabled) {
