@@ -28,6 +28,7 @@ extern "C" {
 
 /* Includes ------------------------------------------------------------------*/
 #include "stm32g4xx_hal.h"
+#include "motorcontrol.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -49,7 +50,7 @@ extern "C" {
 
 /* USER CODE END EM */
 
-void HAL_HRTIM_MspPostInit(HRTIM_HandleTypeDef *hhrtim);
+void HAL_TIM_MspPostInit(TIM_HandleTypeDef *htim);
 
 /* Exported functions prototypes ---------------------------------------------*/
 void Error_Handler(void);
@@ -59,26 +60,28 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
-#define MCU_STB_Pin GPIO_PIN_13
-#define MCU_STB_GPIO_Port GPIOC
-#define ADC_U_IA_Pin GPIO_PIN_0
-#define ADC_U_IA_GPIO_Port GPIOA
-#define ADC_V_IA_Pin GPIO_PIN_1
-#define ADC_V_IA_GPIO_Port GPIOA
-#define ADC_U_TEMP_Pin GPIO_PIN_2
-#define ADC_U_TEMP_GPIO_Port GPIOA
-#define ADC_V_TEMP_Pin GPIO_PIN_3
-#define ADC_V_TEMP_GPIO_Port GPIOA
-#define ADC_W_TEMP_Pin GPIO_PIN_4
-#define ADC_W_TEMP_GPIO_Port GPIOA
-#define ADC_BUS_IA_Pin GPIO_PIN_0
-#define ADC_BUS_IA_GPIO_Port GPIOB
-#define ADC_BUS_V_Pin GPIO_PIN_1
-#define ADC_BUS_V_GPIO_Port GPIOB
-#define ADC_MOTOR_TEMP_Pin GPIO_PIN_2
-#define ADC_MOTOR_TEMP_GPIO_Port GPIOB
-#define MCU_LED_Pin GPIO_PIN_7
-#define MCU_LED_GPIO_Port GPIOB
+#define M1_CURR_AMPL_U_Pin GPIO_PIN_0
+#define M1_CURR_AMPL_U_GPIO_Port GPIOA
+#define M1_CURR_AMPL_V_Pin GPIO_PIN_1
+#define M1_CURR_AMPL_V_GPIO_Port GPIOA
+#define M1_PWM_UL_Pin GPIO_PIN_7
+#define M1_PWM_UL_GPIO_Port GPIOA
+#define M1_PWM_VL_Pin GPIO_PIN_0
+#define M1_PWM_VL_GPIO_Port GPIOB
+#define M1_PWM_WL_Pin GPIO_PIN_1
+#define M1_PWM_WL_GPIO_Port GPIOB
+#define M1_PWM_UH_Pin GPIO_PIN_8
+#define M1_PWM_UH_GPIO_Port GPIOA
+#define M1_PWM_VH_Pin GPIO_PIN_9
+#define M1_PWM_VH_GPIO_Port GPIOA
+#define M1_PWM_WH_Pin GPIO_PIN_10
+#define M1_PWM_WH_GPIO_Port GPIOA
+#define M1_EN_DRIVER_Pin GPIO_PIN_4
+#define M1_EN_DRIVER_GPIO_Port GPIOB
+#define UART_TX_Pin GPIO_PIN_6
+#define UART_TX_GPIO_Port GPIOB
+#define UART_RX_Pin GPIO_PIN_7
+#define UART_RX_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 

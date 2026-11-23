@@ -25,5 +25,8 @@ makefile
 # Keep generated files (like ./Drivers) to have complete build file snapshots
 
 # Other
+ULNA1.2.ioc.wb
+*.*bak*
+*.*log*
 *.tmp*
 Backup/
