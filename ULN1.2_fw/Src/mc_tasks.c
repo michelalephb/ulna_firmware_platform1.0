@@ -27,6 +27,7 @@
 #include "mc_math.h"
 #include "motorcontrol.h"
 #include "regular_conversion_manager.h"
+#include "cmsis_os.h"
 #include "mc_interface.h"
 #include "digital_output.h"
 #include "pwm_common.h"
@@ -225,10 +226,6 @@ __weak void MC_RunMotorControlTasks(void)
   /* USER CODE BEGIN MC_Scheduler 2 */
 
   /* USER CODE END MC_Scheduler 2 */
-
-    /* Safety task is run after Medium Frequency task so that
-     * it can overcome actions they initiated if needed */
-    TSK_SafetyTask();
   }
 }
 
@@ -409,18 +406,54 @@ __weak void TSK_HardwareFaultTask(void)
   /* USER CODE END TSK_HardwareFaultTask 1 */
 }
 
+/* startMediumFrequencyTask function */
+void startMediumFrequencyTask(void const * argument)
+{
+  /* USER CODE BEGIN MF task 1 */
+
+  /* Infinite loop */
+  for(;;)
+  {
+    /* Delay of 500us */
+    vTaskDelay(1);
+
+    /* Buffer is ready by the HW layer to be processed */
+    /* NO DMA interrupt */
+    if (LL_DMA_IsActiveFlag_TC(DMA_RX_A, DMACH_RX_A))
+    {
+      LL_DMA_ClearFlag_TC(DMA_RX_A, DMACH_RX_A);
+      ASPEP_HWDataReceivedIT(&aspepOverUartA);
+    }
+    else
+    {
+      /* Nothing to do */
+    }
+
+    MC_RunMotorControlTasks();
+  }
+  /* USER CODE END MF task 1 */
+}
+
+/* startSafetyTask function */
+void StartSafetyTask(void const * argument)
+{
+  /* USER CODE BEGIN SF task 1 */
+  /* Infinite loop */
+  for(;;)
+  {
+    /* Delay of 500us */
+    vTaskDelay(1);
+    TSK_SafetyTask();
+  }
+  /* USER CODE END SF task 1 */
+}
+
  /**
   * @brief  Locks GPIO pins used for Motor Control to prevent accidental reconfiguration.
   */
 __weak void mc_lock_pins (void)
 {
 LL_GPIO_LockPin(M1_CURR_AMPL_V_GPIO_Port, M1_CURR_AMPL_V_Pin);
-LL_GPIO_LockPin(M1_PWM_UH_GPIO_Port, M1_PWM_UH_Pin);
-LL_GPIO_LockPin(M1_PWM_VH_GPIO_Port, M1_PWM_VH_Pin);
-LL_GPIO_LockPin(M1_PWM_VL_GPIO_Port, M1_PWM_VL_Pin);
-LL_GPIO_LockPin(M1_PWM_WH_GPIO_Port, M1_PWM_WH_Pin);
-LL_GPIO_LockPin(M1_PWM_WL_GPIO_Port, M1_PWM_WL_Pin);
-LL_GPIO_LockPin(M1_PWM_UL_GPIO_Port, M1_PWM_UL_Pin);
 LL_GPIO_LockPin(M1_EN_DRIVER_GPIO_Port, M1_EN_DRIVER_Pin);
 LL_GPIO_LockPin(M1_CURR_AMPL_U_GPIO_Port, M1_CURR_AMPL_U_Pin);
 }

@@ -28,6 +28,7 @@ extern "C" {
 
 /* Includes ------------------------------------------------------------------*/
 #include "stm32g4xx_hal.h"
+
 #include "motorcontrol.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -50,8 +51,6 @@ extern "C" {
 
 /* USER CODE END EM */
 
-void HAL_TIM_MspPostInit(TIM_HandleTypeDef *htim);
-
 /* Exported functions prototypes ---------------------------------------------*/
 void Error_Handler(void);
 
@@ -64,18 +63,6 @@ void Error_Handler(void);
 #define M1_CURR_AMPL_U_GPIO_Port GPIOA
 #define M1_CURR_AMPL_V_Pin GPIO_PIN_1
 #define M1_CURR_AMPL_V_GPIO_Port GPIOA
-#define M1_PWM_UL_Pin GPIO_PIN_7
-#define M1_PWM_UL_GPIO_Port GPIOA
-#define M1_PWM_VL_Pin GPIO_PIN_0
-#define M1_PWM_VL_GPIO_Port GPIOB
-#define M1_PWM_WL_Pin GPIO_PIN_1
-#define M1_PWM_WL_GPIO_Port GPIOB
-#define M1_PWM_UH_Pin GPIO_PIN_8
-#define M1_PWM_UH_GPIO_Port GPIOA
-#define M1_PWM_VH_Pin GPIO_PIN_9
-#define M1_PWM_VH_GPIO_Port GPIOA
-#define M1_PWM_WH_Pin GPIO_PIN_10
-#define M1_PWM_WH_GPIO_Port GPIOA
 #define M1_EN_DRIVER_Pin GPIO_PIN_4
 #define M1_EN_DRIVER_GPIO_Port GPIOB
 #define UART_TX_Pin GPIO_PIN_6
