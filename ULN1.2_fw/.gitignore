@@ -26,6 +26,7 @@ makefile
 
 # Other
 ULNA1.2.ioc.wb
+ULNA1.2.settings
 *.*bak*
 *.*log*
 *.tmp*
