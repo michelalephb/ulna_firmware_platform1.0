@@ -23,13 +23,13 @@ static  SensorLinear bus_current_scale = {
 
 /* U and V share the same bidirectional current scale, centered at half the ADC range. */
 static  SensorLinear phase_u_current_scale = {
-	.scale = -449.0f, // Calibrated at 3A. todo calibrate again at 10A
+	.scale = -46.0f, // Calibrated at 3A. todo calibrate again at 10A
 	.prescale_offset = (int16_t)-2042 // todo add auto offset calibration
 };
 
 /* W has reversed op-amp inputs, so its current sign is inverted. */
 static SensorLinear phase_v_current_scale = {
-	.scale = -449.0f,
+	.scale = -46.0f,
 	.prescale_offset = (int16_t)-2042
 };
 

@@ -122,7 +122,7 @@ typedef struct
 #define FLAG_MCP_OVER_UARTB        0U
 
 #define configurationFlag1_M1     (0U)
-#define configurationFlag2_M1     (QUASI_SYNC_FLAG)
+#define configurationFlag2_M1     (DBG_OPEN_LOOP_FLAG|QUASI_SYNC_FLAG)
 
 #define DRIVE_TYPE_M1              0
 #define PRIM_SENSOR_M1            EPLL

@@ -83,6 +83,7 @@
 /* USER CODE END Private define */
 
 /* Private variables----------------------------------------------------------*/
+OpenLoop_Handle_t *pOpenLoop[1] = {MC_NULL};          /* Only if M1 has OPEN LOOP */
 
 /* Angle and Speed estimation for STOPLL and STOCORDIC deactivation for IDLE=0, FAULT_NOW=10, FAULT_OVER=11
 and CHARGE_BOOT_CAP=16 */
@@ -163,6 +164,9 @@ __weak void FOC_Init(void)
     pMPM[M1]->pVBS = &(BusVoltageSensor_M1._Super);
     pMPM[M1]->pFOCVars = &FOCVars[M1];
 
+    OL_Init(&OpenLoop_ParamsM1, &VirtualSpeedSensorM1);     /* Only if M1 has open loop */
+    pOpenLoop[M1] = &OpenLoop_ParamsM1;
+
     pREMNG[M1] = &RampExtMngrHFParamsM1;
     REMNG_Init(pREMNG[M1]);
 
@@ -171,6 +175,7 @@ __weak void FOC_Init(void)
     FOCVars[M1].bDriveInput = EXTERNAL;
     FOCVars[M1].Iqdref = STC_GetDefaultIqdref(pSTC[M1]);
     FOCVars[M1].UserIdref = STC_GetDefaultIqdref(pSTC[M1]).d;
+    MCI_SetSpeedMode(&Mci[M1]);
 
     MCI_ExecSpeedRamp(&Mci[M1],
     STC_GetMecSpeedRefUnitDefault(pSTC[M1]),0); /* First command to STC */
@@ -210,6 +215,9 @@ __weak void TSK_MediumFrequencyTaskM1(void)
   /* USER CODE END MediumFrequencyTask M1 0 */
 
   int16_t wAux = 0;
+  MC_ControlMode_t mode;
+
+  mode = MCI_GetControlMode(&Mci[M1]);
   (void)STO_PLL_CalcAvrgMecSpeedUnit(&STO_PLL_M1, &wAux);
   PQD_CalcElMotorPower(pMPM[M1]);
 
@@ -224,7 +232,14 @@ __weak void TSK_MediumFrequencyTaskM1(void)
         {
           if ((MCI_START == Mci[M1].DirectCommand) || (MCI_MEASURE_OFFSETS == Mci[M1].DirectCommand))
           {
+            if ( mode != MCM_OPEN_LOOP_VOLTAGE_MODE && mode != MCM_OPEN_LOOP_CURRENT_MODE)
+            {
               RUC_Clear(&RevUpControlM1, MCI_GetImposedMotorDirection(&Mci[M1]));
+            }
+            else
+            {
+              /* Nothing to do */
+            }
             if (pwmcHandle[M1]->offsetCalibStatus == false)
             {
               (void)PWMC_CurrentReadingCalibr(pwmcHandle[M1], CRC_START);
@@ -298,7 +313,14 @@ __weak void TSK_MediumFrequencyTaskM1(void)
 
               FOC_Clear( M1 );
 
+              if (MCM_OPEN_LOOP_VOLTAGE_MODE == mode || MCM_OPEN_LOOP_CURRENT_MODE == mode)
+              {
+                Mci[M1].State = RUN;
+              }
+              else
+              {
                 Mci[M1].State = START;
+              }
               PWMC_SwitchOnPWM(pwmcHandle[M1]);
             }
             else
@@ -427,6 +449,8 @@ __weak void TSK_MediumFrequencyTaskM1(void)
             /* USER CODE END MediumFrequencyTask M1 2 */
 
             MCI_ExecBufferedCommands(&Mci[M1]);
+            if (mode != MCM_OPEN_LOOP_VOLTAGE_MODE && mode != MCM_OPEN_LOOP_CURRENT_MODE)
+            {
 
               FOC_CalcCurrRef(M1);
               if(!SPD_Check((SpeednPosFdbk_Handle_t *)&STO_PLL_M1))
@@ -437,6 +461,14 @@ __weak void TSK_MediumFrequencyTaskM1(void)
               {
                 /* Nothing to do */
               }
+            }
+            else
+            {
+              int16_t hForcedMecSpeedUnit;
+              /* Open Loop */
+              VSS_CalcAvrgMecSpeedUnit( &VirtualSpeedSensorM1, &hForcedMecSpeedUnit);
+              OL_Calc(pOpenLoop[M1]);
+            }
           }
           break;
         }
@@ -511,6 +543,9 @@ __weak void FOC_Clear(uint8_t bMotor)
   /* USER CODE BEGIN FOC_Clear 0 */
 
   /* USER CODE END FOC_Clear 0 */
+  MC_ControlMode_t mode;
+
+  mode = MCI_GetControlMode( &Mci[bMotor] );
 
   ab_t NULL_ab = {((int16_t)0), ((int16_t)0)};
   qd_t NULL_qd = {((int16_t)0), ((int16_t)0)};
@@ -519,7 +554,14 @@ __weak void FOC_Clear(uint8_t bMotor)
   FOCVars[bMotor].Iab = NULL_ab;
   FOCVars[bMotor].Ialphabeta = NULL_alphabeta;
   FOCVars[bMotor].Iqd = NULL_qd;
+  if ( mode != MCM_OPEN_LOOP_VOLTAGE_MODE && mode != MCM_OPEN_LOOP_CURRENT_MODE)
+  {
     FOCVars[bMotor].Iqdref = NULL_qd;
+  }
+  else
+  {
+    /* Nothing to do */
+  }
   FOCVars[bMotor].hTeref = (int16_t)0;
   FOCVars[bMotor].Vqd = NULL_qd;
   FOCVars[bMotor].Valphabeta = NULL_alphabeta;
@@ -579,7 +621,11 @@ __weak void FOC_CalcCurrRef(uint8_t bMotor)
   /* USER CODE BEGIN FOC_CalcCurrRef 0 */
 
   /* USER CODE END FOC_CalcCurrRef 0 */
-  if (INTERNAL == FOCVars[bMotor].bDriveInput)
+  MC_ControlMode_t mode;
+
+  mode = MCI_GetControlMode( &Mci[bMotor] );
+  if (INTERNAL == FOCVars[bMotor].bDriveInput
+               && (mode != MCM_OPEN_LOOP_VOLTAGE_MODE && mode != MCM_OPEN_LOOP_CURRENT_MODE))
   {
     FOCVars[bMotor].hTeref = STC_CalcTorqueReference(pSTC[bMotor]);
     IqdTmp.q = FOCVars[bMotor].hTeref;
@@ -679,8 +725,8 @@ __weak uint8_t FOC_HighFrequencyTask(uint8_t bMotorNbr)
     {
       /* Nothing to do */
     }
-    /* Only for sensor-less */
-    if((START == Mci[M1].State) || (SWITCH_OVER == Mci[M1].State))
+    /* Only for sensor-less or open loop */
+    if((START == Mci[M1].State) || (SWITCH_OVER == Mci[M1].State) || (RUN == Mci[M1].State))
     {
       int16_t hObsAngle = SPD_GetElAngle(&STO_PLL_M1._Super);
       (void)VSS_CalcElAngle(&VirtualSpeedSensorM1, &hObsAngle);
@@ -718,6 +764,9 @@ inline uint16_t FOC_CurrControllerM1(void)
   int16_t hElAngle;
   uint16_t hCodeError = MC_NO_FAULTS;
   SpeednPosFdbk_Handle_t *speedHandle;
+  MC_ControlMode_t mode;
+
+  mode = MCI_GetControlMode( &Mci[M1] );
   speedHandle = STC_GetSpeedSensor(pSTC[M1]);
   hElAngle = SPD_GetElAngle(speedHandle);
   hElAngle += SPD_GetInstElSpeedDpp(speedHandle)*PARK_ANGLE_COMPENSATION_FACTOR;
@@ -733,6 +782,14 @@ inline uint16_t FOC_CurrControllerM1(void)
   {
     Vqd.q = 0;
     Vqd.d = 0;
+  }
+  if (mode == MCM_OPEN_LOOP_VOLTAGE_MODE)
+  {
+    Vqd = OL_VqdConditioning(pOpenLoop[M1]);
+  }
+  else
+  {
+    /* Nothing to do */
   }
   Vqd = Circle_Limitation(&CircleLimitationM1, Vqd);
   hElAngle += SPD_GetInstElSpeedDpp(speedHandle)*REV_PARK_ANGLE_COMPENSATION_FACTOR;

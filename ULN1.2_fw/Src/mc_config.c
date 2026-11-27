@@ -214,6 +214,14 @@ STO_Handle_t STO_M1 =
   .pFctSTO_SpeedReliabilityCheck = &STO_PLL_IsVarianceTight
 };
 
+OpenLoop_Handle_t OpenLoop_ParamsM1 =
+{
+  .hDefaultVoltage = OPEN_LOOP_VOLTAGE_d,
+  .VFMode          = OPEN_LOOP_VF,
+  .hVFOffset       = OPEN_LOOP_OFF,
+  .hVFSlope        = OPEN_LOOP_K
+};
+
 /**
   * @brief  Current sensor parameters Dual Drive Motor 1 - ICS.
   */
@@ -303,6 +311,7 @@ MCI_Handle_t Mci[NBR_OF_MOTORS] =
   {
     .pSTC = &SpeednTorqCtrlM1,
     .pFOCVars = &FOCVars[0],
+    .pVSS = &VirtualSpeedSensorM1,
     .pPWM = &PWM_Handle_M1._Super,
     .lastCommand = MCI_NOCOMMANDSYET,
     .hFinalSpeed = 0,

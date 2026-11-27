@@ -33,6 +33,7 @@ extern "C" {
 #include "pwm_curr_fdbk.h"
 #include "speed_torq_ctrl.h"
 
+#include "virtual_speed_sensor.h"
 /** @addtogroup MCSDK
   * @{
   */
@@ -156,6 +157,7 @@ typedef struct
   SpeednTorqCtrl_Handle_t *pSTC;         /*!< Speed and torque controller object used by MCI.*/
   pFOCVars_t pFOCVars;                   /*!< Pointer to FOC vars used by MCI.*/
   qd_t Iqdref;                           /*!< Current component of last SetCurrentReferences command.*/
+  VirtualSpeedSensor_Handle_t *pVSS;
 } MCI_Handle_t;
 
 /* Exported functions ------------------------------------------------------- */
@@ -215,6 +217,11 @@ float_t MCI_GetTeref_F(MCI_Handle_t *pHandle );
 int16_t MCI_GetPhaseCurrentAmplitude(MCI_Handle_t *pHandle);
 int16_t MCI_GetPhaseVoltageAmplitude(MCI_Handle_t *pHandle);
 void MCI_Clear_Iqdref(MCI_Handle_t *pHandle);
+void MCI_SetSpeedMode(MCI_Handle_t *pHandle);
+void MCI_SetOpenLoopCurrent(MCI_Handle_t *pHandle);
+void MCI_SetOpenLoopVoltage(MCI_Handle_t *pHandle);
+void MCI_SetOpenLoopCurrentMode(MCI_Handle_t *pHandle);
+void MCI_SetOpenLoopVoltageMode(MCI_Handle_t *pHandle);
 /**
   * @}
   */

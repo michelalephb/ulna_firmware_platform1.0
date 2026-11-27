@@ -29,6 +29,7 @@
 #include "pwm_curr_fdbk.h"
 #include "pqd_motor_power_measurement.h"
 #include "ics_g4xx_pwm_curr_fdbk.h"
+#include "open_loop.h"
 #include "ramp_ext_mngr.h"
 #include "circle_limitation.h"
 #include "sto_speed_pos_fdbk.h"
@@ -49,6 +50,7 @@ extern STO_PLL_Handle_t STO_PLL_M1;
 
 extern CircleLimitation_Handle_t CircleLimitationM1;
 extern RampExtMngr_Handle_t RampExtMngrHFParamsM1;
+extern OpenLoop_Handle_t OpenLoop_ParamsM1;
 extern RampExtMngr_Handle_t *pREMNG[NBR_OF_MOTORS];
 extern FOCVars_t FOCVars[NBR_OF_MOTORS];
 extern PID_Handle_t *pPIDIq[NBR_OF_MOTORS];

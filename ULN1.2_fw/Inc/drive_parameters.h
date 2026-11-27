@@ -60,7 +60,7 @@
 #define STO_FIFO_DEPTH_DPP_LOG              LOG2((64))
 #define STO_FIFO_DEPTH_UNIT                 64 /*!< Depth of the FIFO used to average mechanical speed in the unit defined by #SPEED_UNIT */
 #define M1_BEMF_CONSISTENCY_TOL             64 /* Parameter for B-emf amplitude-speed consistency */
-#define M1_BEMF_CONSISTENCY_GAIN            64 /* Parameter for B-emf amplitude-speed consistency */
+#define M1_BEMF_CONSISTENCY_GAIN            65 /* Parameter for B-emf amplitude-speed consistency */
 
 /* USER CODE BEGIN angle reconstruction M1 */
 #define PARK_ANGLE_COMPENSATION_FACTOR      0
@@ -69,7 +69,7 @@
 
 /**************************    DRIVE SETTINGS SECTION   **********************/
 /* PWM generation and current reading */
-#define PWM_FREQUENCY                       16000
+#define PWM_FREQUENCY                       25000
 #define PWM_FREQ_SCALING                    1
 #define LOW_SIDE_SIGNALS_ENABLING           LS_PWM_TIMER
 #define SW_DEADTIME_NS                      175 /*!< Dead-time to be inserted by FW, only if low side signals are enabled */
@@ -141,6 +141,17 @@
 #define OVP_SELECTION2                      COMP_Selection_COMP1
 
 /******************************   START-UP PARAMETERS   **********************/
+
+/* USER CODE BEGIN OPENLOOP M1 */
+#define OPEN_LOOP_VOLTAGE_d                 0 /*!< Three Phase voltage amplitude min int16_t format */
+#define OPEN_LOOP_SPEED_RPM                 100 /*!< Final forced speed in rpm */
+#define OPEN_LOOP_SPEED_RAMP_DURATION_MS    1000 /*!< 0-to-Final speed ramp duration  */
+#define OPEN_LOOP_VF                        false /*!< true to enable V/F mode */
+#define OPEN_LOOP_K                         44 /*! Slope of V/F curve expressed in int16_t Voltage for each 0.1Hz of
+                                                   mecchanical frequency increment. */
+#define OPEN_LOOP_OFF                       4400 /*! Offset of V/F curve expressed in int16_t Voltage applied when
+                                                     frequency is zero. */
+/* USER CODE END OPENLOOP M1 */
 
 /* Phase 1 */
 #define PHASE1_DURATION                     1000 /*milliseconds */
