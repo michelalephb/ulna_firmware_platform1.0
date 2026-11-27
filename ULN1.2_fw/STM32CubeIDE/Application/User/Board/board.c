@@ -24,13 +24,13 @@ static  SensorLinear bus_current_scale = {
 /* U and V share the same bidirectional current scale, centered at half the ADC range. */
 static  SensorLinear phase_u_current_scale = {
 	.scale = -449.0f, // Calibrated at 3A. todo calibrate again at 10A
-	.prescale_offset = (int16_t)-2039 // todo add auto offset calibration
+	.prescale_offset = (int16_t)-2042 // todo add auto offset calibration
 };
 
 /* W has reversed op-amp inputs, so its current sign is inverted. */
 static SensorLinear phase_v_current_scale = {
 	.scale = -449.0f,
-	.prescale_offset = (int16_t)-2039
+	.prescale_offset = (int16_t)-2042
 };
 
 /* Steinhart-Hart coefficients are estimates and need calibration. */
@@ -84,10 +84,14 @@ void board_set_status_led(bool active) {
 }
 
 void board_init(void) {
+	HAL_ADC_Stop_DMA(&hadc1); // Injected conversion started by MCSDC
+	HAL_ADC_Stop_DMA(&hadc2); // Injected conversion started by MCSDC
+	HAL_ADC_Stop_DMA(&hadc3);
+	HAL_Delay(10);
 	HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
 	HAL_ADCEx_Calibration_Start(&hadc2, ADC_SINGLE_ENDED);
 	HAL_ADCEx_Calibration_Start(&hadc3, ADC_SINGLE_ENDED);
-	// Triggered by hrtim ~20-50k
+	// Triggered by HRTIM ~20-50k
 	HAL_ADC_Start_DMA(&hadc1, (uint32_t*) &adc_raw_measurements.u_ia, 4);
 	HAL_ADC_Start_DMA(&hadc2, (uint32_t*) &adc_raw_measurements.v_ia, 3);
 	// Works in continuous mode, ~250hz
