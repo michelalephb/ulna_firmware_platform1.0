@@ -453,9 +453,7 @@ void StartSafetyTask(void const * argument)
   */
 __weak void mc_lock_pins (void)
 {
-LL_GPIO_LockPin(M1_CURR_AMPL_V_GPIO_Port, M1_CURR_AMPL_V_Pin);
 LL_GPIO_LockPin(M1_EN_DRIVER_GPIO_Port, M1_EN_DRIVER_Pin);
-LL_GPIO_LockPin(M1_CURR_AMPL_U_GPIO_Port, M1_CURR_AMPL_U_Pin);
 }
 /* USER CODE BEGIN mc_task 0 */
 

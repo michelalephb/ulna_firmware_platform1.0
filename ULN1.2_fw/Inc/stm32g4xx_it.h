@@ -46,6 +46,10 @@ extern "C" {
 /* USER CODE END EM */
 
 /* Exported functions prototypes ---------------------------------------------*/
+void DMA1_Channel3_IRQHandler(void);
+void DMA1_Channel4_IRQHandler(void);
+void FDCAN1_IT0_IRQHandler(void);
+void SPI1_IRQHandler(void);
 void TIM20_UP_IRQHandler(void);
 /* USER CODE BEGIN EFP */
 

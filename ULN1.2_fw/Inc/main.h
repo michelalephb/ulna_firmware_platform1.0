@@ -51,6 +51,8 @@ extern "C" {
 
 /* USER CODE END EM */
 
+void HAL_HRTIM_MspPostInit(HRTIM_HandleTypeDef *hhrtim);
+
 /* Exported functions prototypes ---------------------------------------------*/
 void Error_Handler(void);
 
@@ -59,10 +61,24 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
-#define M1_CURR_AMPL_U_Pin GPIO_PIN_0
-#define M1_CURR_AMPL_U_GPIO_Port GPIOA
-#define M1_CURR_AMPL_V_Pin GPIO_PIN_1
-#define M1_CURR_AMPL_V_GPIO_Port GPIOA
+#define MCU_STB_Pin GPIO_PIN_13
+#define MCU_STB_GPIO_Port GPIOC
+#define ADC_U_IA_Pin GPIO_PIN_0
+#define ADC_U_IA_GPIO_Port GPIOA
+#define ADC_V_IA_Pin GPIO_PIN_1
+#define ADC_V_IA_GPIO_Port GPIOA
+#define ADC_U_TEMP_Pin GPIO_PIN_2
+#define ADC_U_TEMP_GPIO_Port GPIOA
+#define ADC_V_TEMP_Pin GPIO_PIN_3
+#define ADC_V_TEMP_GPIO_Port GPIOA
+#define ADC_W_TEMP_Pin GPIO_PIN_4
+#define ADC_W_TEMP_GPIO_Port GPIOA
+#define ADC_BUS_IA_Pin GPIO_PIN_0
+#define ADC_BUS_IA_GPIO_Port GPIOB
+#define ADC_BUS_V_Pin GPIO_PIN_1
+#define ADC_BUS_V_GPIO_Port GPIOB
+#define ADC_MOTOR_TEMP_Pin GPIO_PIN_2
+#define ADC_MOTOR_TEMP_GPIO_Port GPIOB
 #define M1_EN_DRIVER_Pin GPIO_PIN_4
 #define M1_EN_DRIVER_GPIO_Port GPIOB
 #define UART_TX_Pin GPIO_PIN_6

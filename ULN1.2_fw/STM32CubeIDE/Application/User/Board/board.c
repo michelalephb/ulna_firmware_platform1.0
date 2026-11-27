@@ -76,7 +76,11 @@ SensorReadings board_sensors_read(void) {
 //@formatter:on
 // clang-format on
 void board_set_status_led(bool active) {
-	HAL_GPIO_WritePin(MCU_LED_GPIO_Port, MCU_LED_Pin, active ? GPIO_PIN_SET : GPIO_PIN_RESET);
+	(void)active;
+	#warning "todo Status LED inactive. port ASPEC from uart 1 to uart2 and restore PB7.GPIO_Label=MCU_LED"
+	// Also handle generated PB4.GPIO_Label=M1_EN_DRIVER. 
+	// In use: PC13.GPIO_Label=MCU_STB
+//	HAL_GPIO_WritePin(MCU_LED_GPIO_Port, MCU_LED_Pin, active ? GPIO_PIN_SET : GPIO_PIN_RESET);
 }
 
 void board_init(void) {
