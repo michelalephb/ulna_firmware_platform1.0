@@ -44,7 +44,7 @@
 
 /*  ICSs gains in case of isolated current sensors,
         amplification gain for shunts based sensing */
-#define AMPLIFICATION_GAIN                   0.1
+#define AMPLIFICATION_GAIN                   0.0016492
 
 /*** Noise parameters ***/
 #define TNOISE_NS                            100

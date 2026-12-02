@@ -29,7 +29,6 @@ typedef struct {
 } SensorLinear;
 
 typedef struct {
-	uint32_t timestamp_ms;
 	float bus_voltage_v;
 	float bus_current_a;
 	float phase_u_current_a;
@@ -42,7 +41,7 @@ typedef struct {
 	float phase_w_temperature_c;
 } SensorReadings;
 
-/* Returns physical readings from one snapshot; timestamp_ms is HAL tick time. */
+/* Returns physical readings from one ADC snapshot. */
 SensorReadings board_sensors_read(void);
 
 /* The fixed resistor connects to 3v3; the NTC connects to gnd. */

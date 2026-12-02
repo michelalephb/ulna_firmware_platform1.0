@@ -71,7 +71,8 @@ __attribute__((section (".ccmram")))
 void ADC1_2_IRQHandler(void)
 {
   /* USER CODE BEGIN ADC1_2_IRQn 0 */
-
+	  LL_ADC_ClearFlag_JEOS(ADC1);
+	  return;
   /* USER CODE END ADC1_2_IRQn 0 */
   LL_ADC_ClearFlag_JEOS(ADC1);
   (void)TSK_HighFrequencyTask();
@@ -95,6 +96,8 @@ __attribute__((section (".ccmram")))
 void TIMx_UP_M1_IRQHandler(void)
 {
  /* USER CODE BEGIN TIMx_UP_M1_IRQn 0 */
+ LL_TIM_ClearFlag_UPDATE(TIM1);
+ return; // Dummy timer. PWM moved to hrtim. 
 
  /* USER CODE END  TIMx_UP_M1_IRQn 0 */
 

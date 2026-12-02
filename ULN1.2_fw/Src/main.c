@@ -23,6 +23,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "App/app_main.h"
+#include "App/tasks.h"
 
 /* USER CODE END Includes */
 
@@ -65,7 +66,9 @@ UART_HandleTypeDef huart1;
 DMA_HandleTypeDef hdma_usart1_rx;
 DMA_HandleTypeDef hdma_usart1_tx;
 
-osThreadId defaultTaskHandle;
+osThreadId mediumFrequencyHandle;
+osThreadId telemetry_taskHandle;
+osThreadId bringup_taskHandle;
 /* USER CODE BEGIN PV */
 
 /* USER CODE END PV */
@@ -83,7 +86,9 @@ static void MX_HRTIM1_Init(void);
 static void MX_ADC3_Init(void);
 static void MX_SPI1_Init(void);
 static void MX_FDCAN1_Init(void);
-void StartDefaultTask(void const * argument);
+extern void startMediumFrequencyTask(void const * argument);
+extern void start_telemetry_task(void const * argument);
+extern void start_bringup_task(void const * argument);
 
 static void MX_NVIC_Init(void);
 /* USER CODE BEGIN PFP */
@@ -139,6 +144,8 @@ int main(void)
   /* Initialize interrupts */
   MX_NVIC_Init();
   /* USER CODE BEGIN 2 */
+  HAL_TIM_Base_Stop(&htim1); // MCSDK generator dependency. Replaced by HRTIM.
+  app_main_init();
 //	app_main();
   /* USER CODE END 2 */
 
@@ -159,13 +166,20 @@ int main(void)
   /* USER CODE END RTOS_QUEUES */
 
   /* Create the thread(s) */
-  /* definition and creation of defaultTask */
-  osThreadDef(defaultTask, StartDefaultTask, osPriorityNormal, 0, 128);
-  defaultTaskHandle = osThreadCreate(osThread(defaultTask), NULL);
+  /* definition and creation of mediumFrequency */
+  osThreadDef(mediumFrequency, startMediumFrequencyTask, osPriorityNormal, 0, 128);
+  mediumFrequencyHandle = osThreadCreate(osThread(mediumFrequency), NULL);
+
+  /* definition and creation of telemetry_task */
+  osThreadDef(telemetry_task, start_telemetry_task, osPriorityIdle, 0, 128);
+  telemetry_taskHandle = osThreadCreate(osThread(telemetry_task), NULL);
+
+  /* definition and creation of bringup_task */
+  osThreadDef(bringup_task, start_bringup_task, osPriorityNormal, 0, 128);
+  bringup_taskHandle = osThreadCreate(osThread(bringup_task), NULL);
 
   /* USER CODE BEGIN RTOS_THREADS */
-  /* add threads, ... */
-  app_main();
+  app_tasks_create();
   /* USER CODE END RTOS_THREADS */
 
   /* Start scheduler */
@@ -1043,14 +1057,14 @@ static void MX_GPIO_Init(void)
 
 /* USER CODE END 4 */
 
-/* USER CODE BEGIN Header_StartDefaultTask */
+/* USER CODE BEGIN Header_startMediumFrequencyTask */
 /**
-  * @brief  Function implementing the defaultTask thread.
+  * @brief  Function implementing the mediumFrequency thread.
   * @param  argument: Not used
   * @retval None
   */
-/* USER CODE END Header_StartDefaultTask */
-void StartDefaultTask(void const * argument)
+/* USER CODE END Header_startMediumFrequencyTask */
+__weak void startMediumFrequencyTask(void const * argument)
 {
   /* USER CODE BEGIN 5 */
   /* Infinite loop */

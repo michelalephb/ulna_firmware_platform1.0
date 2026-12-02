@@ -59,7 +59,6 @@ static const Sensor_NTC_R phase_ntc = {
 
 SensorReadings board_sensors_read(void) {
 	SensorReadings readings = {
-		.timestamp_ms = HAL_GetTick(),
 		.bus_voltage_v = get_linear(&bus_voltage_scale, adc_raw_measurements.bus_v),
 		.bus_current_a = get_linear(&bus_current_scale, adc_raw_measurements.bus_ia),
 		.phase_u_current_a = get_linear(&phase_u_current_scale, adc_raw_measurements.u_ia),
@@ -70,7 +69,7 @@ SensorReadings board_sensors_read(void) {
 		.phase_v_temperature_c = get_ntc_r_c(&phase_ntc, adc_raw_measurements.v_temp),
 		.phase_w_temperature_c = get_ntc_r_c(&phase_ntc, adc_raw_measurements.w_temp)
 	};
-	readings.phase_w_current_a = readings.phase_u_current_a + readings.phase_v_current_a;
+	readings.phase_w_current_a = -readings.phase_u_current_a - readings.phase_v_current_a;
 	return readings;
 }
 //@formatter:on

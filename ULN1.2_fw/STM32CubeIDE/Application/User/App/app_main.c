@@ -4,6 +4,8 @@
 #include "Board/board.h"
 #include "Board/sensors.h"
 #include "Board/encoders.h"
+#include "App/telemetry.h"
+
 
 extern HRTIM_HandleTypeDef hhrtim1;
 
@@ -41,7 +43,7 @@ SensorReadings _sensor_readings = { 0 };
 CanHeader can_header = { .addr = 0x110, .dlc = 4, .extended = 1, .remote = 0 };
 uint32_t can_tx_cnt;
 
-void app_main(void) {
+void app_main_init(){
 	// The master reset event overwrites these values; they are for sync testing.
 	__HAL_HRTIM_SetCounter(&hhrtim1, HRTIM_TIMERINDEX_TIMER_A, 0x2000);
 	__HAL_HRTIM_SetCounter(&hhrtim1, HRTIM_TIMERINDEX_TIMER_B, 0x3000);
@@ -51,8 +53,10 @@ void app_main(void) {
 	board_set_status_led(true);
 	board_can_init();
 	encoders_start(187); // Max from datasheet due to high signal noise. BW:16hz
+	telemetry_init(0.1f, 0.1f);
+}
 
-	while (1) {
+void app_main_example_step(void) {
 		if (debug_pwm_drv_en_pin_enabled != previous_pwm_drv_en_pin_enabled) {
 			inv_set_gate_driver_enabled(debug_pwm_drv_en_pin_enabled);
 			previous_pwm_drv_en_pin_enabled = debug_pwm_drv_en_pin_enabled;
@@ -110,14 +114,6 @@ void app_main(void) {
 			readback_debug_pwm_deadtime_ns = inv_get_deadtime();
 			previous_pwm_deadtime_ns = debug_pwm_deadtime_ns;
 		}
-		// todo debug low pas filter
-		_sensor_readings = board_sensors_read();
-		float *source = &_sensor_readings.bus_voltage_v;
-		float *end = &_sensor_readings.phase_w_temperature_c;
-		float *dst = &sensor_readings.bus_voltage_v;
-		for (; source <= end; source++, dst++) {
-			*dst += (*source - *dst) / 16;
-		}
 		// CAN TX test
 		volatile size_t tx_ok = 0;
 		volatile uint8_t test[8];
@@ -137,6 +133,4 @@ void app_main(void) {
 			}
 			can_tx_cnt++;
 		}
-		HAL_Delay(50);
-	}
 }
