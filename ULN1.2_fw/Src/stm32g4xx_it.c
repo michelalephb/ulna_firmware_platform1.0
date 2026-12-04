@@ -88,7 +88,9 @@ void DMA1_Channel3_IRQHandler(void)
   /* USER CODE END DMA1_Channel3_IRQn 0 */
   HAL_DMA_IRQHandler(&hdma_adc1);
   /* USER CODE BEGIN DMA1_Channel3_IRQn 1 */
-  (void)TSK_HighFrequencyTask();
+  extern void user_run_foc_m1(void);
+  user_run_foc_m1();
+  // (void)TSK_HighFrequencyTask(); // STO disabled
   /* USER CODE END DMA1_Channel3_IRQn 1 */
 }
 

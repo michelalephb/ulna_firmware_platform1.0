@@ -113,6 +113,20 @@ void inv_set_duty_fast(uint16_t duty_ch1, uint16_t duty_ch2, uint16_t duty_ch3) 
 	hrtim_set_duty_raw(HRTIM_TIMERINDEX_TIMER_C, duty_ch3);
 }
 
+void inv_set_pwm_raw_fast(uint16_t pwm_reg_ch1, uint16_t pwm_reg_ch2, uint16_t pwm_reg_ch3) {
+	__HAL_HRTIM_SetCompare(&hhrtim1, HRTIM_TIMERINDEX_TIMER_A, HRTIM_COMPAREUNIT_1, pwm_reg_ch1);
+	__HAL_HRTIM_SetCompare(&hhrtim1, HRTIM_TIMERINDEX_TIMER_B, HRTIM_COMPAREUNIT_1, pwm_reg_ch2);
+	__HAL_HRTIM_SetCompare(&hhrtim1, HRTIM_TIMERINDEX_TIMER_C, HRTIM_COMPAREUNIT_1, pwm_reg_ch3);
+}
+
+uint32_t inv_get_period_reg_channel(void){
+	return __HAL_HRTIM_GetPeriod(&hhrtim1, HRTIM_TIMERINDEX_TIMER_A);
+}
+
+uint32_t inv_get_period_reg_master(void){
+	return __HAL_HRTIM_GetPeriod(&hhrtim1, HRTIM_TIMERINDEX_MASTER);
+}
+
 bool inv_pwm_enable_channel(INV_PWM_CH channel) {
 	uint32_t output_mask = hrtim_get_output_mask(channel);
 	if (output_mask == UINT32_MAX) {

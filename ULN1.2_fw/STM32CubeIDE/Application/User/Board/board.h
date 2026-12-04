@@ -42,7 +42,7 @@ extern adc_raw_measurements_t adc_raw_measurements;
 
 void board_init(void);
 void board_set_status_led(bool active);
-
+void board_enable_foc_isr(bool en);
 /******** FDCAN INTERFACE ********/
 
 typedef struct {

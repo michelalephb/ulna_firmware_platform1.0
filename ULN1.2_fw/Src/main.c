@@ -179,7 +179,7 @@ int main(void)
   bringup_taskHandle = osThreadCreate(osThread(bringup_task), NULL);
 
   /* USER CODE BEGIN RTOS_THREADS */
-  app_tasks_create();
+
   /* USER CODE END RTOS_THREADS */
 
   /* Start scheduler */

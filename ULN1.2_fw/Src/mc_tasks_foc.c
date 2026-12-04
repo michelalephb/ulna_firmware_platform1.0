@@ -74,7 +74,7 @@
   */
 
 /* USER CODE BEGIN Includes */
-
+#include "Foc/angle.h"
 /* USER CODE END Includes */
 
 /* USER CODE BEGIN Private define */
@@ -109,7 +109,25 @@ static uint16_t FOC_CurrControllerM1(void);
 void TSK_SafetyTask_PWMOFF(uint8_t motor);
 
 /* USER CODE BEGIN Private Functions */
+void user_run_foc_m1(void){
+  int16_t angle;
+	foc_angle_inc();
+	angle = (int16_t) foc_angle.angle;
 
+  pSTC[M1]->SPD->hElAngle = angle; // todo update speed and mechanical
+  uint16_t hFOCreturn = FOC_CurrControllerM1();
+  if(hFOCreturn == MC_DURATION)
+  {
+    MCI_FaultProcessing(&Mci[M1], MC_DURATION, 0);
+  }
+  int16_t hObsAngle = 0;
+  VirtualSpeedSensorM1.bCopyObserver=false;
+  VirtualSpeedSensorM1.bTransitionStarted=false;
+  VirtualSpeedSensorM1.bTransitionEnded=false;
+  VirtualSpeedSensorM1.bTransitionLocked=false;
+  (void)VSS_CalcElAngle(&VirtualSpeedSensorM1, &hObsAngle);
+
+}
 /* USER CODE END Private Functions */
 /**
   * @brief  It initializes the whole MC core according to user defined
@@ -756,20 +774,26 @@ __attribute__((section (".ccmram")))
   * @retval int16_t It returns MC_NO_FAULTS if the FOC has been ended before
   *         next PWM Update event, MC_DURATION otherwise
   */
+volatile qd_t Iqd, Vqd;
+ab_t Iab;
+volatile alphabeta_t Ialphabeta, Valphabeta;
+int16_t hElAngle;
+uint16_t hCodeError = MC_NO_FAULTS;
+SpeednPosFdbk_Handle_t *speedHandle;
+MC_ControlMode_t mode;
+
+
+int16_t voltage_mode = 0;
+
 inline uint16_t FOC_CurrControllerM1(void)
 {
-  qd_t Iqd, Vqd;
-  ab_t Iab;
-  alphabeta_t Ialphabeta, Valphabeta;
-  int16_t hElAngle;
-  uint16_t hCodeError = MC_NO_FAULTS;
-  SpeednPosFdbk_Handle_t *speedHandle;
-  MC_ControlMode_t mode;
-
   mode = MCI_GetControlMode( &Mci[M1] );
   speedHandle = STC_GetSpeedSensor(pSTC[M1]);
   hElAngle = SPD_GetElAngle(speedHandle);
   hElAngle += SPD_GetInstElSpeedDpp(speedHandle)*PARK_ANGLE_COMPENSATION_FACTOR;
+
+//  hElAngle = get_angle();
+
   PWMC_GetPhaseCurrents(pwmcHandle[M1], &Iab);
   Ialphabeta = MCM_Clarke(Iab);
   Iqd = MCM_Park(Ialphabeta, hElAngle);
@@ -790,6 +814,10 @@ inline uint16_t FOC_CurrControllerM1(void)
   else
   {
     /* Nothing to do */
+  }
+  if (voltage_mode!=0){
+	    Vqd.q = 0;
+	    Vqd.d = voltage_mode;
   }
   Vqd = Circle_Limitation(&CircleLimitationM1, Vqd);
   hElAngle += SPD_GetInstElSpeedDpp(speedHandle)*REV_PARK_ANGLE_COMPENSATION_FACTOR;

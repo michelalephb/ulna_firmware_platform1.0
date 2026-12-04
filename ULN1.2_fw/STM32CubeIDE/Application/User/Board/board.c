@@ -101,6 +101,14 @@ void board_init(void) {
 	__HAL_DMA_DISABLE_IT(hadc3.DMA_Handle, (DMA_IT_TC | DMA_IT_HT | DMA_IT_TE));
 }
 
+void board_enable_foc_isr(bool en){
+	if (en){
+		__HAL_DMA_ENABLE_IT(hadc1.DMA_Handle, DMA_IT_TC);
+	}else{
+		__HAL_DMA_DISABLE_IT(hadc1.DMA_Handle, DMA_IT_TC);
+	}
+}
+
 // todo remove adc isr frequency test code
 volatile size_t tim_master_period;
 volatile size_t tim_a_period;
