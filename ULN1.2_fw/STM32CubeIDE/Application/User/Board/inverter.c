@@ -4,7 +4,8 @@
 #include "Board/inverter.h"
 #include "Board/board.h"
 
-#define MASTER_PERIOD_MAX (0xFFF0)
+//#define MASTER_PERIOD_MAX (0xFFF0)
+#define MASTER_PERIOD_MAX (18000) // Limit for SVPWM fixed math. 18,918 is the arithmetic ceiling 
 #define DT_REG_MAX (511)
 #define DUTY_U16_MAX (0xFFFFU)
 
@@ -94,7 +95,7 @@ bool inv_pwm_set_duty_percent(INV_PWM_CH channel, float duty_percent) {
 	return true;
 }
 
-float bsp_pwm_get_duty_percent(INV_PWM_CH channel) {
+float inv_pwm_get_duty_percent(INV_PWM_CH channel) {
 	uint32_t timer_index = hrtim_get_timer_index(channel);
 	if (timer_index == UINT32_MAX) {
 		return -1.0f;

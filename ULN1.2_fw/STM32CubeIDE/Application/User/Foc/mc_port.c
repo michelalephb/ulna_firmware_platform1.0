@@ -156,6 +156,7 @@ void mc_port_init(void) {
 	PWM_Handle_M1._Super.hT_Sqrt3 = (tim_period_full * SQRT3FACTOR) / 16384u;
 	PWM_Handle_M1._Super.PWMperiod = tim_period_full; // Used in FOC phase voltage calculation
 
+	// PWM_PERIOD cannot excess 18,918. This is the arithmetic ceiling for SVPWM fixed math
 	PWM_Handle_M1.Half_PWMPeriod = tim_period_half; // TIM1 LL code dependency
 	PWM_Handle_M1.PhaseAOffset = 2040;
 	PWM_Handle_M1.PhaseBOffset = 2040;
