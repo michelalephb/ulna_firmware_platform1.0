@@ -145,6 +145,8 @@ int main(void)
   MX_NVIC_Init();
   /* USER CODE BEGIN 2 */
   HAL_TIM_Base_Stop(&htim1); // MCSDK generator dependency. Replaced by HRTIM.
+  extern void initialise_monitor_handles(void);
+  initialise_monitor_handles();
   app_main_init();
 //	app_main();
   /* USER CODE END 2 */
