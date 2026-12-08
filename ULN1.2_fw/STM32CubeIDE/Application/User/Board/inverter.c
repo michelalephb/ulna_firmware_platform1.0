@@ -69,9 +69,9 @@ static void adjust_isr_prescaler(float pwm_freq_khz) {
 	float desired_frequency_khz = desired_adc_isr_frequency_khz;
 	for (size_t adc_prescaler = 0; adc_prescaler < 0xffff; adc_prescaler++) {
 		// Ability to emit an ADC trigger only once per x pulses of the source event (x= post scaler + 1)
-		float isr_frequency = pwm_freq_khz / (1 + adc_prescaler)/4; // todo why x4 after cubeMX adc clk switched to PLL
+		float isr_frequency = pwm_freq_khz / (1 + adc_prescaler) / 4; // todo why x4 after cubeMX adc clk switched to PLL
 		// Find closer prescaler even if ISR frequency is higher than desired
-		float isr_frequency_next = pwm_freq_khz / (1 + adc_prescaler + 1)/4;
+		float isr_frequency_next = pwm_freq_khz / (1 + adc_prescaler + 1) / 4;
 		float frequency_error = isr_frequency - desired_frequency_khz;
 		float frequency_error_next = isr_frequency_next - desired_frequency_khz;
 		if (ABS(frequency_error) < ABS(frequency_error_next)) {
@@ -120,11 +120,11 @@ void inv_set_pwm_raw_fast(uint16_t pwm_reg_ch1, uint16_t pwm_reg_ch2, uint16_t p
 	__HAL_HRTIM_SetCompare(&hhrtim1, HRTIM_TIMERINDEX_TIMER_C, HRTIM_COMPAREUNIT_1, pwm_reg_ch3);
 }
 
-uint32_t inv_get_period_reg_channel(void){
+uint32_t inv_get_period_reg_channel(void) {
 	return __HAL_HRTIM_GetPeriod(&hhrtim1, HRTIM_TIMERINDEX_TIMER_A);
 }
 
-uint32_t inv_get_period_reg_master(void){
+uint32_t inv_get_period_reg_master(void) {
 	return __HAL_HRTIM_GetPeriod(&hhrtim1, HRTIM_TIMERINDEX_MASTER);
 }
 

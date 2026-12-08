@@ -23,8 +23,8 @@ void foc_init(void) {
 bool foc_start(void) {
 	bool ret = MC_StartMotor1();
 	HAL_Delay(1);
-	foc_set_torque_ampere(0, 0);
-	foc_set_speed_rpm(0, 0);
+	foc_set_open_loop_current(0.0);
+//	foc_set_speed_rpm(0, 0);
 	return ret;
 }
 
@@ -52,10 +52,7 @@ void foc_set_control_mode(FocControlMode mode) {
 }
 
 void foc_set_open_loop_current(float phase_current_ampere) {
-	qd_f_t current_reference = { 0.0f, 0.0f };
-	current_reference.d = phase_current_ampere;
-	MCI_SetOpenLoopCurrentMode(pMCI[M1 ]);
-	MC_SetCurrentReferenceMotor1_F(current_reference);
+	foc_set_qd_current_ampere(0, phase_current_ampere);
 }
 
 void foc_set_open_loop_voltage_raw(int16_t vqd_q_raw) {

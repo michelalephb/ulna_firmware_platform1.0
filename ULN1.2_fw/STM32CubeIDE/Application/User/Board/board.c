@@ -21,13 +21,11 @@ static  SensorLinear bus_current_scale = {
 	.prescale_offset = 0.0f
 };
 
-/* U and V share the same bidirectional current scale, centered at half the ADC range. */
 static  SensorLinear phase_u_current_scale = {
 	.scale = -46.0f, // Calibrated at 3A. todo calibrate again at 10A
 	.prescale_offset = (int16_t)-2042 // todo add auto offset calibration
 };
 
-/* W has reversed op-amp inputs, so its current sign is inverted. */
 static SensorLinear phase_v_current_scale = {
 	.scale = -46.0f,
 	.prescale_offset = (int16_t)-2042
@@ -56,15 +54,16 @@ static const Sensor_NTC_R phase_ntc = {
 	.R = BOARD_NTC_PCB_PULLUP,
 	.pullup_mode = Sensor_NTC_PULLUP
 };
-
+volatile float mcu_temp_wrong;
 SensorReadings board_sensors_read(void) {
+	mcu_temp_wrong = __HAL_ADC_CALC_TEMPERATURE(ADC_REF_V, adc_raw_measurements.mcu_temp, ADC_RESOLUTION_12B); // todo fix measurement. Shows -75c, cause unknown.
 	SensorReadings readings = {
 		.bus_voltage_v = get_linear(&bus_voltage_scale, adc_raw_measurements.bus_v),
 		.bus_current_a = get_linear(&bus_current_scale, adc_raw_measurements.bus_ia),
 		.phase_u_current_a = get_linear(&phase_u_current_scale, adc_raw_measurements.u_ia),
 		.phase_v_current_a = get_linear(&phase_v_current_scale, adc_raw_measurements.v_ia),
 		.motor_temperature_c = get_ntc_r_c(&motor_ntc, adc_raw_measurements.motor_temp),
-		.mcu_temperature_c = __HAL_ADC_CALC_TEMPERATURE(ADC_REF_V, adc_raw_measurements.mcu_temp, ADC_RESOLUTION_12B), // todo fix measurement. Shows -75c, cause unknown.
+		.mcu_temperature_c  = 133.9365f - 0.1031746f * adc_raw_measurements.mcu_temp, // todo need calibration and verification across boards
 		.phase_u_temperature_c = get_ntc_r_c(&phase_ntc, adc_raw_measurements.u_temp),
 		.phase_v_temperature_c = get_ntc_r_c(&phase_ntc, adc_raw_measurements.v_temp),
 		.phase_w_temperature_c = get_ntc_r_c(&phase_ntc, adc_raw_measurements.w_temp)
@@ -75,8 +74,8 @@ SensorReadings board_sensors_read(void) {
 //@formatter:on
 // clang-format on
 void board_set_status_led(bool active) {
-	(void)active;
-	#warning "todo Status LED inactive. port ASPEC from uart 1 to uart2 and restore PB7.GPIO_Label=MCU_LED"
+	(void) active;
+#warning "todo Status LED inactive. port ASPEC from uart 1 to uart2 and restore PB7.GPIO_Label=MCU_LED"
 	// Also handle generated PB4.GPIO_Label=M1_EN_DRIVER. 
 	// In use: PC13.GPIO_Label=MCU_STB
 //	HAL_GPIO_WritePin(MCU_LED_GPIO_Port, MCU_LED_Pin, active ? GPIO_PIN_SET : GPIO_PIN_RESET);
@@ -101,10 +100,10 @@ void board_init(void) {
 	__HAL_DMA_DISABLE_IT(hadc3.DMA_Handle, (DMA_IT_TC | DMA_IT_HT | DMA_IT_TE));
 }
 
-void board_enable_foc_isr(bool en){
-	if (en){
+void board_enable_foc_isr(bool en) {
+	if (en) {
 		__HAL_DMA_ENABLE_IT(hadc1.DMA_Handle, DMA_IT_TC);
-	}else{
+	} else {
 		__HAL_DMA_DISABLE_IT(hadc1.DMA_Handle, DMA_IT_TC);
 	}
 }

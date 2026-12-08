@@ -192,7 +192,7 @@ void ICS_GetPhaseCurrents(PWMC_Handle_t *pHdl, ab_t *Iab) {
 }
 
 void* ICS_TIMx_UP_IRQHandler(PWMC_ICS_Handle_t *pHandle) {
-
+	return (&(pHandle->_Super.Motor));
 }
 // pwm_common.c
 void startTimers(void) {

@@ -30,8 +30,8 @@ float inv_pwm_get_duty_percent(INV_PWM_CH channel);
 void inv_set_duty_fast(uint16_t duty_ch1, uint16_t duty_ch2, uint16_t duty_ch3);
 // Duty range [0 -- inv_get_period_reg_channel()];
 void inv_set_pwm_raw_fast(uint16_t pwm_reg_ch1, uint16_t pwm_reg_ch2, uint16_t pwm_reg_ch3);
-uint32_t inv_get_period_reg_channel(void); 
-uint32_t inv_get_period_reg_master(void); 
+uint32_t inv_get_period_reg_channel(void);
+uint32_t inv_get_period_reg_master(void);
 
 bool inv_set_deadtime(float dt_ns);
 float inv_get_deadtime(void);

@@ -75,6 +75,7 @@
 
 /* USER CODE BEGIN Includes */
 #include "Foc/angle.h"
+#include "Board/encoder_lut.h"
 /* USER CODE END Includes */
 
 /* USER CODE BEGIN Private define */
@@ -110,22 +111,30 @@ void TSK_SafetyTask_PWMOFF(uint8_t motor);
 
 /* USER CODE BEGIN Private Functions */
 void user_run_foc_m1(void){
-  int16_t angle;
-	foc_angle_inc();
-	angle = (int16_t) foc_angle.angle;
-
-  pSTC[M1]->SPD->hElAngle = angle; // todo update speed and mechanical
-  uint16_t hFOCreturn = FOC_CurrControllerM1();
-  if(hFOCreturn == MC_DURATION)
+	extern int16_t raw_angle;
+	int16_t angle;
+	if (foc_angle.forced) {
+		foc_angle_inc();
+		angle = (int16_t) foc_angle.angle;
+	} else {
+		angle = encoder_lut_get_angle(raw_angle);
+	}
+	static int16_t mech_angle_last = 0;
+	int16_t mech_angle_delta = raw_angle - mech_angle_last;
+	mech_angle_last = raw_angle;
+	pSTC[M1]->SPD->wMecAngle += mech_angle_delta;
+	pSTC[M1]->SPD->hElAngle = angle; // todo update speed and mechanical
+	uint16_t hFOCreturn = FOC_CurrControllerM1();
+	if(hFOCreturn == MC_DURATION)
   {
-    MCI_FaultProcessing(&Mci[M1], MC_DURATION, 0);
-  }
-  int16_t hObsAngle = 0;
-  VirtualSpeedSensorM1.bCopyObserver=false;
-  VirtualSpeedSensorM1.bTransitionStarted=false;
-  VirtualSpeedSensorM1.bTransitionEnded=false;
-  VirtualSpeedSensorM1.bTransitionLocked=false;
-  (void)VSS_CalcElAngle(&VirtualSpeedSensorM1, &hObsAngle);
+		MCI_FaultProcessing(&Mci[M1], MC_DURATION, 0);
+	}
+	int16_t hObsAngle = 0;
+	VirtualSpeedSensorM1.bCopyObserver=false;
+	VirtualSpeedSensorM1.bTransitionStarted=false;
+	VirtualSpeedSensorM1.bTransitionEnded=false;
+	VirtualSpeedSensorM1.bTransitionLocked=false;
+	(void)VSS_CalcElAngle(&VirtualSpeedSensorM1, &hObsAngle);
 
 }
 /* USER CODE END Private Functions */
@@ -199,7 +208,7 @@ __weak void FOC_Init(void)
     STC_GetMecSpeedRefUnitDefault(pSTC[M1]),0); /* First command to STC */
 
     /* USER CODE BEGIN MCboot 2 */
-
+    MCI_SetOpenLoopCurrentMode(pMCI[M1]);
     /* USER CODE END MCboot 2 */
 }
 

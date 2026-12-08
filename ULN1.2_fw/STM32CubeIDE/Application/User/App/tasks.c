@@ -6,6 +6,7 @@
 #include "main.h"
 #include "App/app_main.h"
 #include "App/telemetry.h"
+#include "App/common.h"
 #include "Board/board.h"
 #include "Board/encoders.h"
 #include "Board/inverter.h"
@@ -23,7 +24,59 @@ volatile uint32_t telemetry_task_stack_free_words;
 volatile uint32_t telemetry_task_stack_free_bytes;
 volatile uint32_t bringup_task_stack_free_words;
 volatile uint32_t bringup_task_stack_free_bytes;
-// phase to phase resistance 0.450R
+
+
+//#define MOTOR_POLES 21 // cubemars
+#define MOTOR_POLES 14 // robstride 01
+
+qd_f_t foc_cur;
+qd_f_t for_ref;
+int32_t target_pos = 0;
+
+float curr_max = 1;
+float curr_d = 0.5;
+float curr_q = 0.0;
+
+int16_t old_angle_raw;
+int32_t el_distance = 0;
+int32_t mech_distance = 0;
+int16_t lut_step = 10;
+int16_t mech_diff;
+
+float amp_q = 0.0f;
+float amp_d = 1.0f;
+int16_t angle_set;
+int16_t angle_diff;
+int16_t angle_lut;
+uint16_t max_diff_abs = 0;
+int16_t offset1;
+int16_t offset2;
+
+bool fill = true;
+bool measure = false;
+
+float duty_u = 0;
+float duty_v = 0;
+float duty_w = 0;
+
+void home(float current);
+
+static void test_pwm_phase();
+static void test_pwm_phase2();
+static void test_pwm_phase3();
+
+extern PWMC_ICS_Handle_t PWM_Handle_M1;
+extern VirtualSpeedSensor_Handle_t VirtualSpeedSensorM1;
+extern volatile qd_t Iqd, Vqd;
+extern ab_t Iab;
+extern volatile alphabeta_t Ialphabeta, Valphabeta;
+extern int16_t hElAngle;
+extern uint16_t hCodeError;
+extern SpeednPosFdbk_Handle_t *speedHandle;
+extern MC_ControlMode_t mode;
+
+extern int16_t voltage_mode;
+extern FOCVars_t FOCVars[NBR_OF_MOTORS];
 
 static uint16_t MC_PORT_WriteTIMRegisters_mock(PWMC_Handle_t *pHdl) {
 	return MC_NO_ERROR;
@@ -46,29 +99,8 @@ void start_telemetry_task(void const *argument) {
 	osDelay(APP_TASK_PERIOD_MS);
 }
 
-qd_f_t foc_cur;
-qd_f_t for_ref;
-float curr_max = 1;
-float curr_d = 0.5;
-float curr_q = 0.0;
-static void test_pwm_phase();
-static void test_pwm_phase2();
-
-extern PWMC_ICS_Handle_t PWM_Handle_M1;
-extern VirtualSpeedSensor_Handle_t VirtualSpeedSensorM1;
-extern volatile qd_t Iqd, Vqd;
-extern ab_t Iab;
-extern volatile alphabeta_t Ialphabeta, Valphabeta;
-extern int16_t hElAngle;
-extern uint16_t hCodeError;
-extern SpeednPosFdbk_Handle_t *speedHandle;
-extern MC_ControlMode_t mode;
-
-extern int16_t voltage_mode;
-extern FOCVars_t FOCVars[NBR_OF_MOTORS];
-
 void test_foc_angles() {
-	// PWM_Handle_M1._Super.pFctSetADCSampPointSectX = MC_PORT_WriteTIMRegisters_mock;
+//	 PWM_Handle_M1._Super.pFctSetADCSampPointSectX = MC_PORT_WriteTIMRegisters_mock;
 
 	printf("voltage-mode angle sweep; voltage_mode=%d\r\n", (int) voltage_mode);
 	printf("period=%u hT_Sqrt3=%u\n", (unsigned int) PWM_Handle_M1._Super.PWMperiod, (unsigned int) PWM_Handle_M1._Super.hT_Sqrt3);
@@ -85,50 +117,159 @@ void test_foc_angles() {
 		int16_t id_raw = Iqd.d;
 		int32_t iq_mA = (int32_t) (foc_fixed_to_ampere(iq_raw) * 1000.0f);
 		int32_t id_mA = (int32_t) (foc_fixed_to_ampere(id_raw) * 1000.0f);
-		printf("%d,%d,%d,%d,%d,%d,%d,%ld,%ld,%d,%u,%u,%u\r\n", (int) foc_angle.angle, (int) Vqd.q, (int) Vqd.d,
-				(int) Valphabeta.alpha, (int) Valphabeta.beta, (int) iq_raw, (int) id_raw, (long) iq_mA, (long) id_mA,
-				(int) (raw_angle - start_shaft_angle), (unsigned int) PWM_Handle_M1._Super.CntPhA,
-				(unsigned int) PWM_Handle_M1._Super.CntPhB, (unsigned int) PWM_Handle_M1._Super.CntPhC);
+		printf("%d,%d,%d,%d,%d,%d,%d,%ld,%ld,%d,%u,%u,%u\r\n", (int) foc_angle.angle, (int) Vqd.q, (int) Vqd.d, (int) Valphabeta.alpha,
+				(int) Valphabeta.beta, (int) iq_raw, (int) id_raw, (long) iq_mA, (long) id_mA, (int) (raw_angle - start_shaft_angle),
+				(unsigned int) PWM_Handle_M1._Super.CntPhA, (unsigned int) PWM_Handle_M1._Super.CntPhB,
+				(unsigned int) PWM_Handle_M1._Super.CntPhC);
 		foc_angle_inc_save(4096.0f);
 	}
 }
 
-float amp_q = 0;
-float amp_d = 0;
+float lut_fill_by_encoder(float amp_d) {
+	foc_angle.speed = 0;
+	bool angle_mode = foc_angle.forced;
+	foc_angle.forced = true;
+	home(amp_d);
+	osDelay(50);
+	home(amp_d);
+	osDelay(50);
+	old_angle_raw = raw_angle;
+	el_distance = 0;
+	mech_distance = 0;
+	while (mech_distance < 0x100ff) {
+		mech_diff = raw_angle - old_angle_raw;
+		old_angle_raw = raw_angle;
+		mech_distance += mech_diff;
+		if (mech_distance < 0xffff) {
+			lut_write((int16_t) foc_angle.angle, raw_angle);
+		}
+		foc_angle.angle += lut_step;
+		el_distance += lut_step;
+		osDelay(1);
+	}
+	foc_angle.forced = angle_mode;
+	volatile float el_rotations = el_distance / 65535.0f;
+	return el_rotations;
+}
+
+void home(float current) {
+	foc_set_qd_current_ampere(0, current);
+	float sgn;
+	float speed1;
+	float speed2;
+	size_t tries = 200;
+	while (tries) {
+		if (raw_angle == 0) {
+			tries--;
+		}
+		sgn = raw_angle >= 0 ? 1.0f : -1.0f;
+		speed1 = ABS(raw_angle);
+		speed2 = CONSTRAIN(speed1 / 1000.0f, 0.0001f, 50.0f);
+		foc_angle.speed = -speed2 * sgn;
+
+		update_current_task_stack_watermark(&bringup_task_stack_free_words, &bringup_task_stack_free_bytes);
+		osDelay(1);
+	}
+	foc_angle.speed = 0;
+}
+
+void lut_fill_math() {
+	foc_angle.speed = 0;
+	bool angle_mode = foc_angle.forced;
+	foc_angle.forced = true;
+	foc_set_qd_current_ampere(0, 3);
+	osDelay(500);
+	encoder_lut_compute_single(0, MOTOR_POLES);
+	encoder_lut_init();
+	offset1 = foc_angle.angle - encoder_lut_get_angle(raw_angle);
+	encoder_lut_compute_single(offset1, MOTOR_POLES);
+	offset2 = foc_angle.angle - encoder_lut_get_angle(raw_angle);
+	foc_set_qd_current_ampere(0, 0);
+	foc_angle.forced = angle_mode;
+}
 
 void start_bringup_task(void const *argument) {
+	printf("Task bringup started\n");
 	(void) argument;
-	osDelay(1000U);
-	encoder_lut_init();
-	encoder_lut_compute_single(raw_angle);
-	foc_set_open_loop_current(1.0);
-	// foc_set_open_loop_voltage_raw(INT16_MAX/10);
-	// foc_set_pid_max_phase_voltage(2000);
-
-	// foc_set_open_loop_speed_rpm(0);
-	osDelay(1000U);
+	while (Mci[M1 ].State != RUN) {
+		osDelay(1U);
+	}
 	voltage_mode = 0;
-	osDelay(10);
-	board_enable_foc_isr(0);
+//	foc_set_open_loop_current(1.0);
+	encoder_lut_init();
+//	PWM_Handle_M1._Super.pFctSetADCSampPointSectX = MC_PORT_WriteTIMRegisters_mock;
+
+// foc_set_open_loop_voltage_raw(INT16_MAX/10);
+// foc_set_pid_max_phase_voltage(2000);
+
+// foc_set_open_loop_speed_rpm(0);
+	osDelay(100U);
+	home(3.0f);
+	printf("Home reached\n");
+//	lut_fill_math();
+	osDelay(50);
+//	lut_fill_by_encoder(3.0f);
+
+//	board_enable_foc_isr(0);
 	// PWMC_SetPhaseVoltage(pwmcHandle[M1], Valphabeta);
-	printf("zero voltage duty. a: %u,b: %u,c: %u\r\n",
-	       (unsigned int)PWM_Handle_M1._Super.CntPhA,
-	       (unsigned int)PWM_Handle_M1._Super.CntPhB,
-	       (unsigned int)PWM_Handle_M1._Super.CntPhC);
+//	printf("zero voltage duty. a: %u,b: %u,c: %u\r\n",
+//	       (unsigned int)PWM_Handle_M1._Super.CntPhA,
+//	       (unsigned int)PWM_Handle_M1._Super.CntPhB,
+//	       (unsigned int)PWM_Handle_M1._Super.CntPhC);
 
 //    PWM_Handle_M1._Super.pFctSetADCSampPointSectX = &MC_PORT_WriteTIMRegisters_mock;
 
+//	for (;;) {
+//		test_pwm_phase3();
+//		osDelay(1U);
+//	}
+	foc_angle.forced = true; // set to false to run FOC, true to run encoder test.
+	target_pos = 0xffff ; // spin 2 circles and stop
+	fill = true; // math based LUT
+	measure = true; // spin motor and fill LUT from encoder
+
 	for (;;) {
+		if (fill) {
+			fill = false;
+			lut_fill_math(3.0f);
+			max_diff_abs = 0;
+			foc_angle.speed = 1;
+			printf("LUT computed\n");
+		}
+		if (measure) {
+			measure = false;
+			lut_fill_by_encoder(3.0f);
+			max_diff_abs = 0;
+			foc_angle.speed = 10;
+			printf("LUT gathered\n");
+		}
+		if (foc_angle.forced) {
+			angle_set = (int16_t) foc_angle.angle;
+			angle_lut = encoder_lut_get_angle(raw_angle);
+			angle_diff = angle_set - angle_lut;
+			uint16_t err = ABS(angle_diff);
+			if (err > max_diff_abs) {
+				printf("ERR:%i\t set:%d\t lut:%d\t enc: %d\n", angle_diff, angle_set, angle_lut, raw_angle);
+				max_diff_abs = err;
+			}
+		}
+
+		if (ABS(VirtualSpeedSensorM1._Super.wMecAngle) > target_pos && target_pos) {
+			target_pos = 0;
+			amp_d = 0;
+			amp_q = 0;
+			foc_angle.speed = 0;
+
+//			Uncomment to switch to FOC after initial spin in open loop mode
+			foc_angle.forced=false;
+			amp_q=0.5f;
+			amp_d=0.0f;
+
+		}
 		foc_set_qd_current_ampere(amp_q, amp_d);
-		voltage_mode = INT16_MAX - 1;
-		test_foc_angles();
-		osDelay(1000U);
+		osDelay(1U);
 	}
 }
-
-float duty_u = 0;
-float duty_v = 0;
-float duty_w = 0;
 
 static void test_pwm_phase() {
 	// Mapping is 1:1 tim a,b,c -> phase u,v,w
