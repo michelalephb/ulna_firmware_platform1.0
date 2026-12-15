@@ -124,7 +124,7 @@ int main(void)
   SystemClock_Config();
 
   /* USER CODE BEGIN SysInit */
-
+  MX_HRTIM1_Init(); // required by MX_MotorControl_Init
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
@@ -177,7 +177,7 @@ int main(void)
   telemetry_taskHandle = osThreadCreate(osThread(telemetry_task), NULL);
 
   /* definition and creation of bringup_task */
-  osThreadDef(bringup_task, start_bringup_task, osPriorityNormal, 0, 128);
+  osThreadDef(bringup_task, start_bringup_task, osPriorityNormal, 0, 256);
   bringup_taskHandle = osThreadCreate(osThread(bringup_task), NULL);
 
   /* USER CODE BEGIN RTOS_THREADS */
@@ -1027,21 +1027,32 @@ static void MX_GPIO_Init(void)
 
   /* GPIO Ports Clock Enable */
   __HAL_RCC_GPIOC_CLK_ENABLE();
+  __HAL_RCC_GPIOF_CLK_ENABLE();
   __HAL_RCC_GPIOA_CLK_ENABLE();
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(MCU_STB_GPIO_Port, MCU_STB_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOC, MCU_STB_Pin|TP4_PC15_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(TP3_PF1_GPIO_Port, TP3_PF1_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(M1_EN_DRIVER_GPIO_Port, M1_EN_DRIVER_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pin : MCU_STB_Pin */
-  GPIO_InitStruct.Pin = MCU_STB_Pin;
+  /*Configure GPIO pins : MCU_STB_Pin TP4_PC15_Pin */
+  GPIO_InitStruct.Pin = MCU_STB_Pin|TP4_PC15_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(MCU_STB_GPIO_Port, &GPIO_InitStruct);
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : TP3_PF1_Pin */
+  GPIO_InitStruct.Pin = TP3_PF1_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(TP3_PF1_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pin : M1_EN_DRIVER_Pin */
   GPIO_InitStruct.Pin = M1_EN_DRIVER_Pin;
@@ -1108,6 +1119,8 @@ void Error_Handler(void)
   /* USER CODE BEGIN Error_Handler_Debug */
 	/* User can add his own implementation to report the HAL error return state */
 	inv_pwm_disable_channel_all();
+	extern void TSK_HardwareFaultTask(void);
+	TSK_HardwareFaultTask();
 	__disable_irq();
 	while (1) {
 	}

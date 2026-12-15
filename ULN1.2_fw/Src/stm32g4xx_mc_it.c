@@ -112,7 +112,7 @@ void TIMx_UP_M1_IRQHandler(void)
 void TIMx_BRK_M1_IRQHandler(void)
 {
   /* USER CODE BEGIN TIMx_BRK_M1_IRQn 0 */
-
+  return; // Break feature not supported by current hardware. 
   /* USER CODE END TIMx_BRK_M1_IRQn 0 */
 
   if (0U == LL_TIM_IsActiveFlag_BRK(TIM1))

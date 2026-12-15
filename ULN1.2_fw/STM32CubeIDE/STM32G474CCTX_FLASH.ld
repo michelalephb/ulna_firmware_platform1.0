@@ -45,12 +45,28 @@ _Min_Stack_Size = 0x400; /* required amount of stack */
 MEMORY
 {
   RAM    (xrw)    : ORIGIN = 0x20000000,   LENGTH = 128K
-  FLASH    (rx)    : ORIGIN = 0x8000000,   LENGTH = 256K
+  /* FLASH_DUALBANK    (rx)    : ORIGIN = 0x8000000,   LENGTH = 256K *//* 256K single bank or 2x128K dualbank */
+  FLASH    (rx)    : ORIGIN = 0x8000000,   LENGTH = 112K
+  FLASH2   (rx) : ORIGIN = 0x08040000, LENGTH = 112K 
+  /* Pages: 8x2K in dual bank or 4x4K in single bank. Both 63 pages total*/
+  LUT      (rx)      : ORIGIN = 0x801C000,   LENGTH = 16K /* bank 1*/
+  EEPROM   (rx)      : ORIGIN = 0x805C000,   LENGTH = 16K /* bank 2*/
 }
-
+/*
+Bank 1 NVM: 0x0801C000 - 0x0801FFFF 16K
+Bank 2 NVM: 0x0805C000 - 0x0805FFFF 16K
+*/
 /* Sections */
 SECTIONS
 {
+  .lut_section :
+  {
+    . = ALIGN(4);
+    __LUT_TABLE_START = .;
+    KEEP(*(.lut_section)) /* LUT code */
+    __LUT_TABLE_END = .;
+    . = ALIGN(4);
+  } >LUT
 
   /* The startup code into "FLASH" Rom type memory */
   .isr_vector :

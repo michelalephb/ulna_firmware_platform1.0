@@ -4,6 +4,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+// Direct GPIO register access for accurate code profililing
+#define TP3_PF1_SET() {TP3_PF1_GPIO_Port->BSRR = TP3_PF1_Pin;}
+#define TP3_PF1_RESET() {TP3_PF1_GPIO_Port->BRR = TP3_PF1_Pin;}
+#define TP4_PC15_SET() {TP4_PC15_GPIO_Port->BSRR = TP4_PC15_Pin;}
+#define TP4_PC15_RESET() {TP4_PC15_GPIO_Port->BRR = TP4_PC15_Pin;}
+
 #define MAIN_CLK_MHZ       (160)
 
 #define ADC_REF_V          (3.33f)

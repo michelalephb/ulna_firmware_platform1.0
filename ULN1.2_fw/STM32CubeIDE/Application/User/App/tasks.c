@@ -19,12 +19,10 @@
 #include <string.h>
 #include <stdio.h>
 
-#define APP_TASK_PERIOD_MS (50U)
-volatile uint32_t telemetry_task_stack_free_words;
-volatile uint32_t telemetry_task_stack_free_bytes;
-volatile uint32_t bringup_task_stack_free_words;
-volatile uint32_t bringup_task_stack_free_bytes;
 
+volatile uint32_t telemetry_task_stack_free_bytes;
+volatile uint32_t bringup_task_stack_free_bytes;
+volatile uint32_t foc_medium_task_stack_free_bytes;
 
 //#define MOTOR_POLES 21 // cubemars
 #define MOTOR_POLES 14 // robstride 01
@@ -78,13 +76,24 @@ extern MC_ControlMode_t mode;
 extern int16_t voltage_mode;
 extern FOCVars_t FOCVars[NBR_OF_MOTORS];
 
+void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName) {
+	__BKPT(0);
+	for (;;) {
+	}
+}
+
+void vApplicationMallocFailedHook(void) {
+	__BKPT(0);
+	for (;;) {
+	}
+}
+
 static uint16_t MC_PORT_WriteTIMRegisters_mock(PWMC_Handle_t *pHdl) {
 	return MC_NO_ERROR;
 }
 
-static void update_current_task_stack_watermark(volatile uint32_t *free_words, volatile uint32_t *free_bytes) {
+void update_current_task_stack_watermark(volatile uint32_t *free_bytes) {
 	UBaseType_t minimum_free_words = uxTaskGetStackHighWaterMark(NULL);
-	*free_words = (uint32_t) minimum_free_words;
 	*free_bytes = (uint32_t) minimum_free_words * (uint32_t) sizeof(StackType_t);
 }
 
@@ -94,9 +103,9 @@ void start_telemetry_task(void const *argument) {
 	for (;;) {
 //        app_main_example_step();
 		telemetry_update(&adc_raw_measurements);
-		update_current_task_stack_watermark(&telemetry_task_stack_free_words, &telemetry_task_stack_free_bytes);
+		update_current_task_stack_watermark(&telemetry_task_stack_free_bytes);
+		osDelay(5);
 	}
-	osDelay(APP_TASK_PERIOD_MS);
 }
 
 void test_foc_angles() {
@@ -107,6 +116,7 @@ void test_foc_angles() {
 	printf("angle_cmd,vq,vd,alpha,beta,iq_raw,id_raw,iq_mA,id_mA,shaft_enc,pwma,pwmb,pwmc\r\n");
 
 	foc_angle_set_save(0.0f);
+	update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
 	osDelay(1000U);
 	int16_t start_shaft_angle = raw_angle;
 	extern void user_run_foc_m1(void);
@@ -130,6 +140,7 @@ float lut_fill_by_encoder(float amp_d) {
 	bool angle_mode = foc_angle.forced;
 	foc_angle.forced = true;
 	home(amp_d);
+	update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
 	osDelay(50);
 	home(amp_d);
 	osDelay(50);
@@ -164,23 +175,20 @@ void home(float current) {
 		}
 		sgn = raw_angle >= 0 ? 1.0f : -1.0f;
 		speed1 = ABS(raw_angle);
-		speed2 = CONSTRAIN(speed1 / 1000.0f, 0.0001f, 50.0f);
+		speed2 = CONSTRAIN(speed1 / 1000.0f, 0.0001f, 10.0f);
 		foc_angle.speed = -speed2 * sgn;
-
-		update_current_task_stack_watermark(&bringup_task_stack_free_words, &bringup_task_stack_free_bytes);
 		osDelay(1);
 	}
 	foc_angle.speed = 0;
 }
 
-void lut_fill_math() {
+void lut_fill_math(float ampere) {
 	foc_angle.speed = 0;
 	bool angle_mode = foc_angle.forced;
 	foc_angle.forced = true;
-	foc_set_qd_current_ampere(0, 3);
+	foc_set_qd_current_ampere(0, ampere);
 	osDelay(500);
 	encoder_lut_compute_single(0, MOTOR_POLES);
-	encoder_lut_init();
 	offset1 = foc_angle.angle - encoder_lut_get_angle(raw_angle);
 	encoder_lut_compute_single(offset1, MOTOR_POLES);
 	offset2 = foc_angle.angle - encoder_lut_get_angle(raw_angle);
@@ -189,9 +197,12 @@ void lut_fill_math() {
 }
 
 void start_bringup_task(void const *argument) {
+	update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
 	printf("Task bringup started\n");
+	update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
 	(void) argument;
 	while (Mci[M1 ].State != RUN) {
+		update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
 		osDelay(1U);
 	}
 	voltage_mode = 0;
@@ -208,6 +219,7 @@ void start_bringup_task(void const *argument) {
 	printf("Home reached\n");
 //	lut_fill_math();
 	osDelay(50);
+	update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
 //	lut_fill_by_encoder(3.0f);
 
 //	board_enable_foc_isr(0);
@@ -240,7 +252,7 @@ void start_bringup_task(void const *argument) {
 			measure = false;
 			lut_fill_by_encoder(3.0f);
 			max_diff_abs = 0;
-			foc_angle.speed = 10;
+			foc_angle.speed = 1;
 			printf("LUT gathered\n");
 		}
 		if (foc_angle.forced) {
@@ -267,23 +279,24 @@ void start_bringup_task(void const *argument) {
 
 		}
 		foc_set_qd_current_ampere(amp_q, amp_d);
+		update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
 		osDelay(1U);
 	}
 }
 
-static void test_pwm_phase() {
+void test_pwm_phase() {
 	// Mapping is 1:1 tim a,b,c -> phase u,v,w
 	inv_pwm_set_duty_percent(INV_PWM_CH1, duty_u);
 	inv_pwm_set_duty_percent(INV_PWM_CH2, duty_v);
 	inv_pwm_set_duty_percent(INV_PWM_CH3, duty_w);
 }
 
-static void test_pwm_phase2() {
+void test_pwm_phase2() {
 	uint32_t period = INT16_MAX;
 	inv_set_duty_fast(period * duty_u / 100.0f, period * duty_v / 100.0f, period * duty_w / 100.0f);
 }
 
-static void test_pwm_phase3() {
+void test_pwm_phase3() {
 	uint32_t period = inv_get_period_reg_channel();
 	inv_set_pwm_raw_fast(period * duty_u / 100.0f, period * duty_v / 100.0f, period * duty_w / 100.0f);
 }

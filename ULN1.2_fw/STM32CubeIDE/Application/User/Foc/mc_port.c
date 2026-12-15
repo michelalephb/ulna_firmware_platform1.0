@@ -15,6 +15,7 @@ uint32_t PhaseUOffset;
 uint32_t PhaseVOffset;
 uint16_t PhaseSamples;
 
+__attribute__ ((optimize("-Ofast")))
 static void MC_PORT_GetPhaseCurrents(PWMC_Handle_t *pHdl, ab_t *Iab) {
 	// PID receives the offset-corrected ADC delta as an int16 fixed-point value.
 	PWMC_ICS_Handle_t *pHandle = (PWMC_ICS_Handle_t*) pHdl;
@@ -55,11 +56,14 @@ static void MC_PORT_CurrentReadingPolarization(PWMC_Handle_t *pHdl) {
 	PhaseSamples = 0;
 	pHdl->pFctGetPhaseCurrents = &MC_PORT_GetPhaseCurrents_offset;
 	osDelay(500);
-	pHandle->PhaseAOffset = PhaseUOffset / PhaseSamples;
-	pHandle->PhaseBOffset = PhaseVOffset / PhaseSamples;
-	pHdl->PWMState = true;
-	pHdl->pFctGetPhaseCurrents = old_cb;
-	pHdl->offsetCalibStatus = true;
+	if (PhaseSamples) {
+		pHandle->PhaseAOffset = PhaseUOffset / PhaseSamples;
+		pHandle->PhaseBOffset = PhaseVOffset / PhaseSamples;
+		pHdl->pFctGetPhaseCurrents = old_cb;
+	} else {
+		// Do not restore PWM handler, FOC ISR not executes
+		pHdl->offsetCalibStatus = false;
+	}
 	pHdl->OffCalibrWaitTimeCounter = 1;
 	pHandle->_Super.SWerror = 0;
 }
@@ -95,6 +99,7 @@ static void MC_PORT_TurnOnLowSides(PWMC_Handle_t *pHdl, uint32_t ticks) {
 	osDelay(50); // Just block, don't bother state machine
 }
 
+__attribute__ ((optimize("-Ofast")))
 static uint16_t MC_PORT_WriteTIMRegisters(PWMC_Handle_t *pHdl) {
 	// Pick one of valid combinations for setting motor direction
 	// inv_set_pwm_raw_fast(pHdl->CntPhB, pHdl->CntPhA, pHdl->CntPhC);
@@ -187,6 +192,7 @@ bool PWMC_CurrentReadingCalibr(PWMC_Handle_t *pHandle, CRCAction_t action) {
 	return false;
 }
 
+__attribute__ ((optimize("-Ofast")))
 void ICS_GetPhaseCurrents(PWMC_Handle_t *pHdl, ab_t *Iab) {
 	MC_PORT_GetPhaseCurrents(pHdl, Iab);
 }

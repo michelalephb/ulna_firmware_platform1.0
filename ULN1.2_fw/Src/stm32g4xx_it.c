@@ -22,7 +22,7 @@
 #include "stm32g4xx_it.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "mc_tasks.h"
+#include "Board/board.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -42,7 +42,12 @@
 
 /* Private variables ---------------------------------------------------------*/
 /* USER CODE BEGIN PV */
-
+static uint32_t _foc_meas_last = 0;
+uint32_t _foc_meas_period = 0;
+uint32_t _foc_meas_duty = 0;
+uint32_t _foc_last_time = 0;
+uint32_t _foc_ticks_acc = 0;
+uint32_t _foc_freq = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -84,13 +89,28 @@ extern TIM_HandleTypeDef htim6;
 void DMA1_Channel3_IRQHandler(void)
 {
   /* USER CODE BEGIN DMA1_Channel3_IRQn 0 */
-
+  extern void user_run_foc_m1(void);
+  uint32_t time_entry = DWT->CYCCNT;
+  _foc_meas_period = time_entry - _foc_meas_last;
+  _foc_meas_last = time_entry;
+  TP3_PF1_SET();
+  uint32_t now = HAL_GetTick();
+  if (now - _foc_last_time > 1000){
+    _foc_last_time = now;
+    _foc_freq = _foc_ticks_acc;
+    _foc_ticks_acc =0;
+  }else{
+    _foc_ticks_acc++;
+  }
+  /* Clear the transfer complete flag */
+  hdma_adc1.DmaBaseAddress->IFCR = ((uint32_t)DMA_ISR_TCIF1 << (hdma_adc1.ChannelIndex & 0x1FU));
+  user_run_foc_m1(); // CPU: 22.5% at 25khz (CYCCNT: 1458/6400)
+  TP3_PF1_RESET();
+  _foc_meas_duty = DWT->CYCCNT - time_entry;
+  return; // HAL_DMA_IRQHandler is slow
   /* USER CODE END DMA1_Channel3_IRQn 0 */
   HAL_DMA_IRQHandler(&hdma_adc1);
   /* USER CODE BEGIN DMA1_Channel3_IRQn 1 */
-  extern void user_run_foc_m1(void);
-  user_run_foc_m1();
-  // (void)TSK_HighFrequencyTask(); // STO disabled
   /* USER CODE END DMA1_Channel3_IRQn 1 */
 }
 

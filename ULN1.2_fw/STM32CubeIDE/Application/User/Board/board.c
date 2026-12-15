@@ -108,54 +108,6 @@ void board_enable_foc_isr(bool en) {
 	}
 }
 
-// todo remove adc isr frequency test code
-volatile size_t tim_master_period;
-volatile size_t tim_a_period;
-volatile size_t tim_master;
-volatile size_t tim_a;
-volatile size_t cnt = 0;
-typedef struct {
-	size_t start_time;
-	size_t isr_count;
-	float freq;
-} adc_isr_test;
-adc_isr_test isr_req_tst[3] = { 0 };
-
-void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
-	tim_master = __HAL_HRTIM_GetCounter(&hhrtim1, HRTIM_TIMERINDEX_MASTER);
-	tim_a = __HAL_HRTIM_GetCounter(&hhrtim1, HRTIM_TIMERINDEX_TIMER_A);
-	tim_master_period = __HAL_HRTIM_GetPeriod(&hhrtim1, HRTIM_TIMERINDEX_MASTER);
-	tim_a_period = __HAL_HRTIM_GetPeriod(&hhrtim1, HRTIM_TIMERINDEX_TIMER_A);
-	cnt++;
-	/*
-	 Expected:
-	 tim_master ~ tim_master_period/2. ADC samples in the middle of PWM cycle : Pass
-	 */
-
-	adc_isr_test *tst;
-	if (hadc == &hadc1) {
-		tst = &isr_req_tst[0];
-	} else if (hadc == &hadc2) {
-		tst = &isr_req_tst[1];
-	} else if (hadc == &hadc3) {
-		tst = &isr_req_tst[2];
-	} else {
-		return;
-	}
-	// Correct first measurement
-	size_t hat_ticks = HAL_GetTick();
-	if (tst->start_time == 0) {
-		tst->start_time = hat_ticks;
-	}
-	// Calculate isr frequency for all enabled ADC ISRs
-	tst->isr_count++;
-	size_t time_delta = hat_ticks - tst->start_time;
-	if (time_delta > 1000 && tst->isr_count > 5) {
-		tst->freq = (float) tst->isr_count * 1000.0f / (float) time_delta;
-		tst->start_time = hat_ticks;
-		tst->isr_count = 0;
-	}
-}
 
 void board_can_init() {
 	HAL_FDCAN_Start(&hfdcan1);

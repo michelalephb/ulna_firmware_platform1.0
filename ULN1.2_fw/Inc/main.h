@@ -63,6 +63,10 @@ void Error_Handler(void);
 /* Private defines -----------------------------------------------------------*/
 #define MCU_STB_Pin GPIO_PIN_13
 #define MCU_STB_GPIO_Port GPIOC
+#define TP4_PC15_Pin GPIO_PIN_15
+#define TP4_PC15_GPIO_Port GPIOC
+#define TP3_PF1_Pin GPIO_PIN_1
+#define TP3_PF1_GPIO_Port GPIOF
 #define ADC_U_IA_Pin GPIO_PIN_0
 #define ADC_U_IA_GPIO_Port GPIOA
 #define ADC_V_IA_Pin GPIO_PIN_1

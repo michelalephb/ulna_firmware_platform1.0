@@ -224,6 +224,12 @@ __weak void MC_RunMotorControlTasks(void)
       /* Nothing to do */
     }
   /* USER CODE BEGIN MC_Scheduler 2 */
+	extern void update_current_task_stack_watermark(volatile uint32_t *free_bytes);
+	extern volatile uint32_t foc_medium_task_stack_free_bytes;
+	static uint8_t prescaler = 0;
+	if (++prescaler == 2){
+	  update_current_task_stack_watermark(&foc_medium_task_stack_free_bytes);
+	}
 
   /* USER CODE END MC_Scheduler 2 */
   }

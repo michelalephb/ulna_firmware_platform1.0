@@ -110,6 +110,7 @@ static uint16_t FOC_CurrControllerM1(void);
 void TSK_SafetyTask_PWMOFF(uint8_t motor);
 
 /* USER CODE BEGIN Private Functions */
+__attribute__ ((optimize("-Ofast")))
 void user_run_foc_m1(void){
 	extern int16_t raw_angle;
 	int16_t angle;
