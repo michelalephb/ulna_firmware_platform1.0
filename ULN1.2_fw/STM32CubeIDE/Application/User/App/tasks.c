@@ -33,6 +33,7 @@ int32_t target_pos = 0;
 float curr_max = 1;
 float curr_d = 0.5;
 float curr_q = 0.0;
+float pwm_freq_khz = 0;
 
 int16_t old_angle_raw;
 int32_t el_distance = 0;
@@ -50,6 +51,7 @@ int16_t offset1;
 int16_t offset2;
 
 bool fill = true;
+size_t measure_cv = 0;
 size_t measure_cc = 1;
 bool is_lut_flash_filled;
 bool write_to_flash = false;
@@ -144,15 +146,33 @@ void test_foc_angles() {
 	}
 }
 
-float lut_fill_by_encoder(float amp_d) {
+float lut_fill_by_encoder_cv(float amp_d) {
 	foc_angle.speed = 0;
 	bool angle_mode = foc_angle.forced;
 	foc_angle.forced = true;
+	foc_set_control_mode(FOC_OPEN_LOOP_CURRENT);
 	home(amp_d);
 	update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
-	osDelay(50);
+	osDelay(500);
 	home(amp_d);
+	osDelay(500);
+	volatile float v_calc = FOCVars[0].Vqd.d * telemetry.scaled.bus_voltage_v / INT16_MAX;
+	volatile float v_d = 0.1;
+	foc_set_control_mode(FOC_OPEN_LOOP_VOLTAGE);
+	foc_set_open_loop_voltage(0.0f, v_d);
 	osDelay(50);
+	volatile float max_curr;
+	do {
+		foc_set_open_loop_voltage(0.0f, v_d);
+		osDelay(25);
+		telemetry_update(&adc_raw_measurements);
+		float u = ABS(telemetry.scaled.phase_u_current_a);
+		float v = ABS(telemetry.scaled.phase_v_current_a);
+		float w = ABS(telemetry.scaled.phase_w_current_a);
+		max_curr = MAX(u, MAX(v,w));
+		v_d += 0.05f;
+	} while (max_curr < amp_d);
+
 	old_angle_raw = raw_angle;
 	el_distance = 0;
 	mech_distance = 0;
@@ -169,6 +189,38 @@ float lut_fill_by_encoder(float amp_d) {
 	}
 	foc_angle.forced = angle_mode;
 	volatile float el_rotations = el_distance / 65535.0f;
+	foc_set_control_mode(FOC_OPEN_LOOP_CURRENT);
+	foc_set_qd_current_ampere(0, 0);
+	return el_rotations;
+}
+
+float lut_fill_by_encoder_cc(float amp_d) {
+	foc_angle.speed = 0;
+	bool angle_mode = foc_angle.forced;
+	foc_angle.forced = true;
+	foc_set_control_mode(FOC_OPEN_LOOP_CURRENT);
+	home(amp_d);
+	update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
+	osDelay(500);
+	home(amp_d);
+	osDelay(500);
+	old_angle_raw = raw_angle;
+	el_distance = 0;
+	mech_distance = 0;
+	while (mech_distance < 0x100ff) {
+		mech_diff = raw_angle - old_angle_raw;
+		old_angle_raw = raw_angle;
+		mech_distance += mech_diff;
+		if (mech_distance < 0xffff) {
+			lut_write((int16_t) foc_angle.angle, raw_angle);
+		}
+		foc_angle.angle += lut_step;
+		el_distance += lut_step;
+		osDelay(1);
+	}
+	foc_angle.forced = angle_mode;
+	volatile float el_rotations = el_distance / 65535.0f;
+	foc_set_qd_current_ampere(0, 0);
 	return el_rotations;
 }
 
@@ -207,6 +259,9 @@ void lut_fill_math(float ampere) {
 	foc_angle.forced = angle_mode;
 }
 
+int new_mode = 0;
+uint16_t lut_check = -1;
+bool reset_lut = false; // todo
 void start_bringup_task(void const *argument) {
 	update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
 	printf("Task bringup started\n");
@@ -253,6 +308,15 @@ void start_bringup_task(void const *argument) {
 			max_diff_abs = 0;
 			foc_angle.speed = 1;
 			printf("LUT computed\n");
+		}
+		if (measure_cv) {
+			printf("LUT cv gathering\n");
+			lut_fill_by_encoder_cv(3.0f);
+			measure_cv = lut_count_empty_slots();
+			max_diff_abs = 0;
+			printf("LUT cv gathered, missing slots: %d\n", (int) measure_cv);
+			foc_angle.speed = 1;
+			align_meas_distance = -1;
 		}
 		if (measure_cc) {
 			measure_cc = false;
@@ -315,22 +379,33 @@ void start_bringup_task(void const *argument) {
 			amp_d = 0.0f;
 
 		}
-		foc_set_qd_current_ampere(amp_q, amp_d);
 		update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
-
+		if (Mci[0].LastModalitySetByUser == MCM_OPEN_LOOP_CURRENT_MODE) {
+			foc_set_qd_current_ampere(amp_q, amp_d);
+		} else {
+			// Todo Maybe current limit loop here or in for isr
+		}
 		lut_check = lut_count_empty_slots();
 		if (reset_lut) {
 			reset_lut = 0;
 			encoder_lut_init();
 			measure_cc = -1;
-			lut_step;
 		}
+		if (new_mode == 1) {
+			foc_set_control_mode(FOC_OPEN_LOOP_CURRENT);
+		} else if (new_mode == 2) {
+			foc_set_control_mode(FOC_OPEN_LOOP_VOLTAGE);
+		} else if (new_mode == 3) {
+			foc_set_control_mode(FOC_OPEN_LOOP_VOLTAGE);
+		}
+
+		new_mode = 0;
 		osDelay(1U);
 	}
 }
 
 void test_pwm_phase() {
-	// Mapping is 1:1 tim a,b,c -> phase u,v,w
+// Mapping is 1:1 tim a,b,c -> phase u,v,w
 	inv_pwm_set_duty_percent(INV_PWM_CH1, duty_u);
 	inv_pwm_set_duty_percent(INV_PWM_CH2, duty_v);
 	inv_pwm_set_duty_percent(INV_PWM_CH3, duty_w);

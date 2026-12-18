@@ -1,12 +1,18 @@
-#include "foc.h"
 #include "cmsis_os.h"
 #include "mc_api.h"
 #include "mc_config.h"
 #include "motorcontrol.h"
 #include "parameters_conversion.h"
 #include "open_loop.h"
+
 #include "Board/encoder_lut.h"
-#include "angle.h"
+#include "Board/inverter.h"
+#include "Foc/foc.h"
+#include "Foc/angle.h"
+#include "App/telemetry.h"
+#include "App/common.h"
+
+qd_t Vqd_ol;
 
 int16_t foc_ampere_to_fixed(float current_ampere) {
 	return (int16_t) (current_ampere * (float) CURRENT_CONV_FACTOR );
@@ -23,7 +29,7 @@ void foc_init(void) {
 bool foc_start(void) {
 	bool ret = MC_StartMotor1();
 	HAL_Delay(1);
-	foc_set_open_loop_current(0.0);
+	foc_set_qd_current_ampere(0, 0);
 //	foc_set_speed_rpm(0, 0);
 	return ret;
 }
@@ -33,6 +39,12 @@ bool foc_stop(void) {
 }
 
 void foc_set_control_mode(FocControlMode mode) {
+	Mci[0].Iqdref.q = 0;
+	Mci[0].Iqdref.d = 0;
+	Mci[0].pFOCVars->Iqdref.q = 0;
+	Mci[0].pFOCVars->Iqdref.d = 0;
+	PIDIdHandle_M1.wIntegralTerm = 0;
+	PIDIqHandle_M1.wIntegralTerm = 0;
 	switch (mode) {
 	case FOC_OPEN_LOOP_CURRENT:
 		MCI_SetOpenLoopCurrentMode(pMCI[M1 ]);
@@ -51,13 +63,14 @@ void foc_set_control_mode(FocControlMode mode) {
 	}
 }
 
-void foc_set_open_loop_current(float phase_current_ampere) {
-	foc_set_qd_current_ampere(0, phase_current_ampere);
-}
-
-void foc_set_open_loop_voltage_raw(int16_t vqd_q_raw) {
-	OL_UpdateVoltage(&OpenLoop_ParamsM1, vqd_q_raw);
-	MCI_SetOpenLoopVoltageMode(pMCI[M1 ]);
+void foc_set_open_loop_voltage(float q, float d) {
+	float vbus = telemetry.scaled.bus_voltage_v;
+	float max_period = inv_get_period_reg_channel();
+	// (float x, float in_min, float in_max, float out_min, float out_max
+	float scale = map_float(vbus, 0, vbus, 0, max_period);
+	Vqd_ol.q = q * scale;
+	Vqd_ol.d = d * scale;
+	OL_UpdateVoltage(&OpenLoop_ParamsM1, Vqd_ol.q); // only sets q
 }
 
 void foc_set_open_loop_electrical_angle(int16_t electrical_angle_ddp) {
@@ -82,17 +95,16 @@ void foc_set_open_loop_absolute_distance_revolutions(float revolutions) {
 }
 
 void foc_set_torque_ampere(float torque_ampere, uint16_t ramp_duration_ms) {
-	foc_set_control_mode(FOC_TORQUE_MODE);
 	MC_ProgramTorqueRampMotor1_F(torque_ampere, ramp_duration_ms);
 }
 
 void foc_set_speed_rpm(float mechanical_speed_rpm, uint16_t ramp_duration_ms) {
-	foc_set_control_mode(FOC_SPEED_MODE);
 	MC_ProgramSpeedRampMotor1_F(mechanical_speed_rpm, ramp_duration_ms);
 }
 
 void foc_set_qd_current_ampere(float q_ampere, float d_ampere) {
 	qd_f_t current_reference = { q_ampere, d_ampere };
+	// It also sets LastModalitySetByUser to MCM_TORQUE_MODE if not in MCM_OPEN_LOOP_CURRENT_MODE
 	MC_SetCurrentReferenceMotor1_F(current_reference);
 }
 
@@ -132,4 +144,8 @@ qd_f_t foc_get_current_ampere(void) {
 
 qd_f_t foc_get_current_reference_ampere(void) {
 	return MC_GetIqdrefMotor1_F();
+}
+
+qd_t OL_VqdConditioning(const OpenLoop_Handle_t *pHandle) {
+	return (Vqd_ol);
 }

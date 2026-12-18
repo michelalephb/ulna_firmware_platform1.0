@@ -17,9 +17,7 @@ void foc_init(void);
 bool foc_start(void);
 bool foc_stop(void);
 void foc_set_control_mode(FocControlMode mode);
-void foc_set_open_loop_current(float phase_current_ampere);
-// Set Vqd_d to zero and Vqd_q to vqd_q_raw
-void foc_set_open_loop_voltage_raw(int16_t vqd_q_raw);
+void foc_set_open_loop_voltage(float q, float d);
 void foc_set_open_loop_electrical_angle(int16_t electrical_angle_ddp);
 void foc_set_open_loop_speed_rpm(float mechanical_speed_rpm);
 void foc_set_open_loop_relative_distance_revolutions(float revolutions);
