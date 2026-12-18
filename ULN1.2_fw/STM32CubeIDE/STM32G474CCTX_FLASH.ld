@@ -59,7 +59,7 @@ Bank 2 NVM: 0x0805C000 - 0x0805FFFF 16K
 /* Sections */
 SECTIONS
 {
-  .lut_section :
+  .lut_section (NOLOAD):
   {
     . = ALIGN(4);
     __LUT_TABLE_START = .;
@@ -67,7 +67,8 @@ SECTIONS
     __LUT_TABLE_END = .;
     . = ALIGN(4);
   } >LUT
-
+  encoder_lut_single_flash = ORIGIN(LUT); /* Place lut symbol in linker to avoid gcc optimalizations */
+  
   /* The startup code into "FLASH" Rom type memory */
   .isr_vector :
   {

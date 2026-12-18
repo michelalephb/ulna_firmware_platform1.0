@@ -19,7 +19,6 @@
 #include <string.h>
 #include <stdio.h>
 
-
 volatile uint32_t telemetry_task_stack_free_bytes;
 volatile uint32_t bringup_task_stack_free_bytes;
 volatile uint32_t foc_medium_task_stack_free_bytes;
@@ -38,7 +37,7 @@ float curr_q = 0.0;
 int16_t old_angle_raw;
 int32_t el_distance = 0;
 int32_t mech_distance = 0;
-int16_t lut_step = 10;
+int16_t lut_step = 8;
 int16_t mech_diff;
 
 float amp_q = 0.0f;
@@ -51,7 +50,17 @@ int16_t offset1;
 int16_t offset2;
 
 bool fill = true;
-bool measure = false;
+size_t measure_cc = 1;
+bool is_lut_flash_filled;
+bool write_to_flash = false;
+bool write_to_ram = false;
+
+int32_t align_meach_steps = POLE_PAIR_NUM * 4;
+int32_t align_meas_diff = UINT16_MAX / POLE_PAIR_NUM / 4;
+int32_t align_meas_distance = -1;
+int32_t align_meas_last = 0;
+int32_t align_meas_distance_max = UINT16_MAX;
+int16_t align_enc_last = 0;
 
 float duty_u = 0;
 float duty_v = 0;
@@ -59,9 +68,9 @@ float duty_w = 0;
 
 void home(float current);
 
-static void test_pwm_phase();
-static void test_pwm_phase2();
-static void test_pwm_phase3();
+void test_pwm_phase();
+void test_pwm_phase2();
+void test_pwm_phase3();
 
 extern PWMC_ICS_Handle_t PWM_Handle_M1;
 extern VirtualSpeedSensor_Handle_t VirtualSpeedSensorM1;
@@ -164,6 +173,7 @@ float lut_fill_by_encoder(float amp_d) {
 }
 
 void home(float current) {
+	printf("Homing\n");
 	foc_set_qd_current_ampere(0, current);
 	float sgn;
 	float speed1;
@@ -180,6 +190,7 @@ void home(float current) {
 		osDelay(1);
 	}
 	foc_angle.speed = 0;
+	printf("Home reached\n");
 }
 
 void lut_fill_math(float ampere) {
@@ -209,20 +220,6 @@ void start_bringup_task(void const *argument) {
 //	foc_set_open_loop_current(1.0);
 	encoder_lut_init();
 //	PWM_Handle_M1._Super.pFctSetADCSampPointSectX = MC_PORT_WriteTIMRegisters_mock;
-
-// foc_set_open_loop_voltage_raw(INT16_MAX/10);
-// foc_set_pid_max_phase_voltage(2000);
-
-// foc_set_open_loop_speed_rpm(0);
-	osDelay(100U);
-	home(3.0f);
-	printf("Home reached\n");
-//	lut_fill_math();
-	osDelay(50);
-	update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
-//	lut_fill_by_encoder(3.0f);
-
-//	board_enable_foc_isr(0);
 	// PWMC_SetPhaseVoltage(pwmcHandle[M1], Valphabeta);
 //	printf("zero voltage duty. a: %u,b: %u,c: %u\r\n",
 //	       (unsigned int)PWM_Handle_M1._Super.CntPhA,
@@ -236,33 +233,73 @@ void start_bringup_task(void const *argument) {
 //		osDelay(1U);
 //	}
 	foc_angle.forced = true; // set to false to run FOC, true to run encoder test.
-	target_pos = 0xffff ; // spin 2 circles and stop
-	fill = true; // math based LUT
-	measure = true; // spin motor and fill LUT from encoder
-
+	target_pos = 0xffff; // spin 2 circles and stop
+	fill = 0; // math based LUT
+	measure_cv = 0; // spin motor and fill LUT from encoder
+	measure_cc = 0;
+	write_to_ram = 1;
+	write_to_flash = 0;
+	printf("test loop reached\n");
 	for (;;) {
+		if (pwm_freq_khz > 0.0f) {
+			inv_set_freq(pwm_freq_khz);
+			pwm_freq_khz = -1;
+		}
 		if (fill) {
 			fill = false;
+			home(3.0f);
+			osDelay(1000);
 			lut_fill_math(3.0f);
 			max_diff_abs = 0;
 			foc_angle.speed = 1;
 			printf("LUT computed\n");
 		}
-		if (measure) {
-			measure = false;
-			lut_fill_by_encoder(3.0f);
+		if (measure_cc) {
+			measure_cc = false;
+			printf("LUT cc gathering\n");
+			lut_fill_by_encoder_cc(3.0f);
+			measure_cc = lut_count_empty_slots();
+			printf("LUT cc gathered, missing slots: %d\n", (int) measure_cc);
 			max_diff_abs = 0;
 			foc_angle.speed = 1;
-			printf("LUT gathered\n");
+			align_meas_distance = -1;
+			printf("LUT cc gathered\n");
+			amp_d = 3;
+		}
+		if (write_to_flash) {
+			write_to_flash = false;
+			uint32_t start = HAL_GetTick();
+			board_enable_foc_isr(false);
+			encoder_lut_copy_ram_to_flash();
+			board_enable_foc_isr(true);
+			unsigned int delta = HAL_GetTick() - start;
+			is_lut_flash_filled = encoder_lut_is_flash_filled();
+			printf("LUT saved in %u\n", delta);
+		}
+		if (write_to_ram) {
+			write_to_ram = false;
+			encoder_lut_copy_flash_to_ram();
+			is_lut_flash_filled = encoder_lut_is_flash_filled();
+			printf("LUT restored\n");
 		}
 		if (foc_angle.forced) {
 			angle_set = (int16_t) foc_angle.angle;
 			angle_lut = encoder_lut_get_angle(raw_angle);
 			angle_diff = angle_set - angle_lut;
-			uint16_t err = ABS(angle_diff);
-			if (err > max_diff_abs) {
+			if (align_meas_distance < 0) {
+				printf("\n\tNew error test\n");
+				align_meas_distance = 0;
+				align_meas_diff = UINT16_MAX / align_meach_steps;
+				align_meas_distance = 0;
+				align_meas_last = 0;
+				align_enc_last = raw_angle;
+			}
+			int16_t diff = raw_angle - align_enc_last;
+			align_enc_last = raw_angle;
+			align_meas_distance += ABS(diff);
+			if (align_meas_distance > align_meas_last && align_meas_distance <= align_meas_distance_max) {
+				align_meas_last += align_meas_diff;
 				printf("ERR:%i\t set:%d\t lut:%d\t enc: %d\n", angle_diff, angle_set, angle_lut, raw_angle);
-				max_diff_abs = err;
 			}
 		}
 
@@ -273,13 +310,21 @@ void start_bringup_task(void const *argument) {
 			foc_angle.speed = 0;
 
 //			Uncomment to switch to FOC after initial spin in open loop mode
-			foc_angle.forced=false;
-			amp_q=0.5f;
-			amp_d=0.0f;
+			foc_angle.forced = false;
+			amp_q = 0.5f;
+			amp_d = 0.0f;
 
 		}
 		foc_set_qd_current_ampere(amp_q, amp_d);
 		update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
+
+		lut_check = lut_count_empty_slots();
+		if (reset_lut) {
+			reset_lut = 0;
+			encoder_lut_init();
+			measure_cc = -1;
+			lut_step;
+		}
 		osDelay(1U);
 	}
 }
