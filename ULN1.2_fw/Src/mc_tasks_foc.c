@@ -76,6 +76,7 @@
 /* USER CODE BEGIN Includes */
 #include "Foc/angle.h"
 #include "Board/encoder_lut.h"
+#include "App/common.h"
 /* USER CODE END Includes */
 
 /* USER CODE BEGIN Private define */
@@ -95,7 +96,7 @@ static volatile uint16_t hBootCapDelayCounterM1 = ((uint16_t)0);
 static volatile uint16_t hStopPermanencyCounterM1 = ((uint16_t)0);
 
 /* USER CODE BEGIN Private Variables */
-
+int16_t qd_clamp_val = 20000;
 /* USER CODE END Private Variables */
 
 /* Private functions ---------------------------------------------------------*/
@@ -829,6 +830,10 @@ inline uint16_t FOC_CurrControllerM1(void)
 	    Vqd.q = 0;
 	    Vqd.d = voltage_mode;
   }
+  
+  Vqd.q = CONSTRAIN(Vqd.q, -qd_clamp_val, qd_clamp_val);
+  Vqd.d = CONSTRAIN(Vqd.d, -qd_clamp_val, qd_clamp_val);
+
   Vqd = Circle_Limitation(&CircleLimitationM1, Vqd);
   hElAngle += SPD_GetInstElSpeedDpp(speedHandle)*REV_PARK_ANGLE_COMPENSATION_FACTOR;
   Valphabeta = MCM_Rev_Park(Vqd, hElAngle);
