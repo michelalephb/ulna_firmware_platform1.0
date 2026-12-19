@@ -1,5 +1,4 @@
-#include "main.h" //cstat !MISRAC2012-Rule-21.1
-//cstat +MISRAC2012-Rule-21.1
+#include "main.h" 
 #include "cmsis_os.h"
 #include "mc_type.h"
 #include "parameters_conversion.h"
@@ -143,8 +142,8 @@ static void MC_PORT_RLTurnOnLowSidesAndStart(PWMC_Handle_t *pHdl) {
 
 void mc_port_init(void) {
 	// Up-down counter mode cause periods difference
-	uint32_t tim_period_half = inv_get_period_reg_channel();
-	uint32_t tim_period_full = inv_get_period_reg_master();
+	uint32_t tim_period_half = inv_get_period_reg_channel() * 0.95f; // Charge bootstrap cap
+	uint32_t tim_period_full = inv_get_period_reg_master() * 0.95f; // Charge bootstrap cap
 
 	PWM_Handle_M1._Super.pFctGetPhaseCurrents = &MC_PORT_GetPhaseCurrents;
 	PWM_Handle_M1._Super.pFctSwitchOffPwm = &MC_PORT_SwitchOffPWM;
