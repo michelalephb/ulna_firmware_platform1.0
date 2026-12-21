@@ -96,7 +96,12 @@ static volatile uint16_t hBootCapDelayCounterM1 = ((uint16_t)0);
 static volatile uint16_t hStopPermanencyCounterM1 = ((uint16_t)0);
 
 /* USER CODE BEGIN Private Variables */
-int16_t qd_clamp_val = 20000;
+extern int16_t raw_angle;
+int32_t speed_diff_acu = 0;
+float speed_filtered1 = 0;
+float speed_filtered2 = 0;
+float park_angle_comp = 0.0f; // Angle feedforward coefficient. Manually tuned to 0.3 (close to 0)
+int16_t angle_boost=0;
 /* USER CODE END Private Variables */
 
 /* Private functions ---------------------------------------------------------*/
@@ -113,7 +118,6 @@ void TSK_SafetyTask_PWMOFF(uint8_t motor);
 /* USER CODE BEGIN Private Functions */
 __attribute__ ((optimize("-Ofast")))
 void user_run_foc_m1(void){
-	extern int16_t raw_angle;
 	int16_t angle;
 	if (foc_angle.forced) {
 		foc_angle_inc();
@@ -124,6 +128,7 @@ void user_run_foc_m1(void){
 	static int16_t mech_angle_last = 0;
 	int16_t mech_angle_delta = raw_angle - mech_angle_last;
 	mech_angle_last = raw_angle;
+	speed_diff_acu+=mech_angle_delta;
 	pSTC[M1]->SPD->wMecAngle += mech_angle_delta;
 	pSTC[M1]->SPD->hElAngle = angle; // todo update speed and mechanical
 	uint16_t hFOCreturn = FOC_CurrControllerM1();
@@ -240,7 +245,10 @@ void TSK_MF_StopProcessing(uint8_t motor)
 __weak void TSK_MediumFrequencyTaskM1(void)
 {
   /* USER CODE BEGIN MediumFrequencyTask M1 0 */
-
+	float new_speed = speed_diff_acu;
+	speed_filtered1 += (new_speed - speed_filtered1)/8 ;
+	speed_filtered2 += (speed_filtered1 - speed_filtered2)/8 ;
+	speed_diff_acu = 0;
   /* USER CODE END MediumFrequencyTask M1 0 */
 
   int16_t wAux = 0;
@@ -801,9 +809,9 @@ inline uint16_t FOC_CurrControllerM1(void)
   mode = MCI_GetControlMode( &Mci[M1] );
   speedHandle = STC_GetSpeedSensor(pSTC[M1]);
   hElAngle = SPD_GetElAngle(speedHandle);
-  hElAngle += SPD_GetInstElSpeedDpp(speedHandle)*PARK_ANGLE_COMPENSATION_FACTOR;
-
-//  hElAngle = get_angle();
+  angle_boost = speed_filtered2 * park_angle_comp;
+  hElAngle += angle_boost;
+//  hElAngle += SPD_GetInstElSpeedDpp(speedHandle)*PARK_ANGLE_COMPENSATION_FACTOR;
 
   PWMC_GetPhaseCurrents(pwmcHandle[M1], &Iab);
   Ialphabeta = MCM_Clarke(Iab);
@@ -830,13 +838,10 @@ inline uint16_t FOC_CurrControllerM1(void)
 	    Vqd.q = 0;
 	    Vqd.d = voltage_mode;
   }
-  
-  Vqd.q = CONSTRAIN(Vqd.q, -qd_clamp_val, qd_clamp_val);
-  Vqd.d = CONSTRAIN(Vqd.d, -qd_clamp_val, qd_clamp_val);
 
   Vqd = Circle_Limitation(&CircleLimitationM1, Vqd);
-  hElAngle += SPD_GetInstElSpeedDpp(speedHandle)*REV_PARK_ANGLE_COMPENSATION_FACTOR;
-  Valphabeta = MCM_Rev_Park(Vqd, hElAngle);
+  // hElAngle += SPD_GetInstElSpeedDpp(speedHandle)*REV_PARK_ANGLE_COMPENSATION_FACTOR;
+  Valphabeta = MCM_Rev_Park(Vqd, hElAngle + angle_boost);
 
   if (PWMC_GetPWMState(pwmcHandle[M1]) == true)
   {
