@@ -51,7 +51,7 @@ void app_main_init(){
 	board_init();
 	board_set_status_led(true);
 	board_can_init();
-	encoders_start(187); // Max from datasheet due to high signal noise. BW:16hz
+	encoders_start(ENC_FILTER_RUN); // 187 is max from datasheet due to high signal noise. BW:16hz
 	telemetry_init(0.1f, 0.1f);
 	foc_init();
 }

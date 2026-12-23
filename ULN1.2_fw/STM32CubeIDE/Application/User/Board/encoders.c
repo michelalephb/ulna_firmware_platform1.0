@@ -1,4 +1,6 @@
-#include "encoders.h"
+#include "Board/encoders.h"
+#include "Board/board.h"
+
 #include "ma735.h"
 
 extern SPI_HandleTypeDef hspi1;
@@ -39,7 +41,6 @@ void encoders_spi_init(void) {
 	if (HAL_SPI_Init(&hspi1) != HAL_OK) {
 		Error_Handler();
 	}
-
 	return;
 }
 

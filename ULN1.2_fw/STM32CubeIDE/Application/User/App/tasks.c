@@ -121,7 +121,7 @@ void start_telemetry_task(void const *argument) {
 void test_foc_angles() {
 //	 PWM_Handle_M1._Super.pFctSetADCSampPointSectX = MC_PORT_WriteTIMRegisters_mock;
 
-	printf("voltage-mode angle sweep; OL voltage q=%d d=\r\n", (int) Vqd_ol.q, (int)Vqd_ol.d);
+	printf("voltage-mode angle sweep; OL voltage q=%d d=\r\n", (int) Vqd_ol.q, (int) Vqd_ol.d);
 	printf("period=%u hT_Sqrt3=%u\n", (unsigned int) PWM_Handle_M1._Super.PWMperiod, (unsigned int) PWM_Handle_M1._Super.hT_Sqrt3);
 	printf("angle_cmd,vq,vd,alpha,beta,iq_raw,id_raw,iq_mA,id_mA,shaft_enc,pwma,pwmb,pwmc\r\n");
 
@@ -236,7 +236,7 @@ void home(float current) {
 		}
 		sgn = raw_angle >= 0 ? 1.0f : -1.0f;
 		speed1 = ABS(raw_angle);
-		speed2 = CONSTRAIN(speed1 / 1000.0f, 0.0001f, 10.0f);
+		speed2 = CONSTRAIN(speed1 / 1000.0f, 0.0001f, 5.0f);
 		foc_angle.speed = -speed2 * sgn;
 		osDelay(1);
 	}
@@ -297,9 +297,9 @@ void start_bringup_task(void const *argument) {
 	write_to_flash = 0;
 	printf("Retrieving LUT\n");
 	encoder_lut_copy_flash_to_ram();
-	measure_cc = lut_count_empty_slots();
-	printf("LUT copied from flash has %d empty slots", (int) measure_cv);
-	if (measure_cc == 0) {
+	int lut_flash_check = lut_count_empty_slots();
+	printf("LUT copied from flash has %d empty slots", lut_flash_check);
+	if (lut_flash_check == 0) {
 		printf("LUT valid, starting current loop with encoder LUT");
 		foc_angle.forced = false;
 		new_mode = 1;
@@ -343,11 +343,15 @@ void start_bringup_task(void const *argument) {
 		// 	align_meas_distance = -1;
 		// }
 		if (measure_cc) {
-			measure_cc = false;
+			encoders_start(ENC_FILTER_LUT); // 187 is max from datasheet due to high signal noise. BW:16hz
 			printf("LUT cc gathering\n");
-			lut_fill_by_encoder_cc(3.0f);
-			measure_cc = lut_count_empty_slots();
-			printf("LUT cc gathered, missing slots: %d\n", (int) measure_cc);
+			while (measure_cc) { // Retry if lut has any gaps
+				lut_fill_by_encoder_cc(3.0f);
+				measure_cc = lut_count_empty_slots();
+				printf("LUT cc gathered, missing slots: %d\n", (int) measure_cc);
+			}
+			encoders_start(ENC_FILTER_RUN);
+			measure_cc = 0;
 			max_diff_abs = 0;
 			foc_angle.speed = 1;
 			align_meas_distance = -1;

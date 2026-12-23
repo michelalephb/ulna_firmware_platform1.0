@@ -4,6 +4,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define ENC_FILTER_LUT 187
+#define ENC_FILTER_RUN 119
+
 // Direct GPIO register access for accurate code profililing
 #define TP3_PF1_SET() {TP3_PF1_GPIO_Port->BSRR = TP3_PF1_Pin;}
 #define TP3_PF1_RESET() {TP3_PF1_GPIO_Port->BRR = TP3_PF1_Pin;}
