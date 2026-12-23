@@ -802,7 +802,6 @@ SpeednPosFdbk_Handle_t *speedHandle;
 MC_ControlMode_t mode;
 
 
-int16_t voltage_mode = 0;
 
 inline uint16_t FOC_CurrControllerM1(void)
 {
@@ -833,10 +832,6 @@ inline uint16_t FOC_CurrControllerM1(void)
   else
   {
     /* Nothing to do */
-  }
-  if (voltage_mode!=0){
-	    Vqd.q = 0;
-	    Vqd.d = voltage_mode;
   }
 
   Vqd = Circle_Limitation(&CircleLimitationM1, Vqd);

@@ -83,8 +83,7 @@ extern int16_t hElAngle;
 extern uint16_t hCodeError;
 extern SpeednPosFdbk_Handle_t *speedHandle;
 extern MC_ControlMode_t mode;
-
-extern int16_t voltage_mode;
+extern qd_t Vqd_ol;
 extern FOCVars_t FOCVars[NBR_OF_MOTORS];
 
 void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName) {
@@ -122,7 +121,7 @@ void start_telemetry_task(void const *argument) {
 void test_foc_angles() {
 //	 PWM_Handle_M1._Super.pFctSetADCSampPointSectX = MC_PORT_WriteTIMRegisters_mock;
 
-	printf("voltage-mode angle sweep; voltage_mode=%d\r\n", (int) voltage_mode);
+	printf("voltage-mode angle sweep; OL voltage q=%d d=\r\n", (int) Vqd_ol.q, (int)Vqd_ol.d);
 	printf("period=%u hT_Sqrt3=%u\n", (unsigned int) PWM_Handle_M1._Super.PWMperiod, (unsigned int) PWM_Handle_M1._Super.hT_Sqrt3);
 	printf("angle_cmd,vq,vd,alpha,beta,iq_raw,id_raw,iq_mA,id_mA,shaft_enc,pwma,pwmb,pwmc\r\n");
 
@@ -263,6 +262,7 @@ int new_mode = 0;
 uint16_t lut_check = -1;
 bool reset_lut = false; // todo
 void start_bringup_task(void const *argument) {
+//	board_enable_foc_isr(false);
 	update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
 	printf("Task bringup started\n");
 	update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
@@ -271,7 +271,6 @@ void start_bringup_task(void const *argument) {
 		update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
 		osDelay(1U);
 	}
-	voltage_mode = 0;
 //	foc_set_open_loop_current(1.0);
 	encoder_lut_init();
 //	PWM_Handle_M1._Super.pFctSetADCSampPointSectX = MC_PORT_WriteTIMRegisters_mock;
