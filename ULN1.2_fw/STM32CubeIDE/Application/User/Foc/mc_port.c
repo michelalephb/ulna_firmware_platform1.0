@@ -106,6 +106,13 @@ static uint16_t MC_PORT_WriteTIMRegisters(PWMC_Handle_t *pHdl) {
 	return MC_NO_ERROR;
 }
 
+
+static uint16_t MC_PORT_DisableTIMRegisterIsr(PWMC_Handle_t *pHdl) {
+	inv_set_duty_fast(0,0,0);
+	board_enable_foc_isr(0);
+	return MC_NO_ERROR;
+}
+
 static void MC_PORT_SetOffsetCalib(PWMC_Handle_t *pHdl, PolarizationOffsets_t *offsets) {
 	PWMC_ICS_Handle_t *pHandle = (PWMC_ICS_Handle_t*) pHdl;
 	pHandle->PhaseAOffset = offsets->phaseAOffset;
@@ -150,7 +157,9 @@ void mc_port_init(void) {
 	PWM_Handle_M1._Super.pFctSwitchOnPwm = &MC_PORT_SwitchOnPWM;
 	PWM_Handle_M1._Super.pFctCurrReadingCalib = &MC_PORT_CurrentReadingPolarization;
 	PWM_Handle_M1._Super.pFctTurnOnLowSides = &MC_PORT_TurnOnLowSides;
-	PWM_Handle_M1._Super.pFctSetADCSampPointSectX = &MC_PORT_WriteTIMRegisters;
+	// Wait for foc_start. HAL_ADC_START_DMA enables ISR and waits for systick
+	// PWM_Handle_M1._Super.pFctSetADCSampPointSectX = &MC_PORT_WriteTIMRegisters;
+	PWM_Handle_M1._Super.pFctSetADCSampPointSectX = &MC_PORT_DisableTIMRegisterIsr;
 	PWM_Handle_M1._Super.pFctSetOffsetCalib = &MC_PORT_SetOffsetCalib;
 	PWM_Handle_M1._Super.pFctGetOffsetCalib = &MC_PORT_GetOffsetCalib;
 	PWM_Handle_M1._Super.pFctRLDetectionModeEnable = &MC_PORT_RLDetectionModeEnable;
@@ -167,12 +176,16 @@ void mc_port_init(void) {
 	PWM_Handle_M1.PolarizationCounter = 0u;
 }
 
+void mc_port_enable_isr(void){
+	PWM_Handle_M1._Super.pFctSetADCSampPointSectX = &MC_PORT_WriteTIMRegisters;
+	board_enable_foc_isr(1);
+}
 // Weak functions override 
 
 // ics_g4xx_pwm_curr_fdbk.c
 void ICS_Init(PWMC_ICS_Handle_t *pHandle) {
 	(void) pHandle;
-	inv_start_pwms_and_bootstrap();
+	//inv_start_pwms_and_bootstrap(); cannot do here, HRTIM, ADC3, SPI1, FDCAN1 not started yet
 }
 
 void ICS_SwitchOffPWM(PWMC_Handle_t *pHdl) {

@@ -301,6 +301,7 @@ void inv_set_gate_driver_enabled(bool active) {
 }
 
 void inv_start_pwms_and_bootstrap() {
+	inv_set_duty_fast(0, 0, 0);
 	inv_set_gate_driver_enabled(true);
 	HAL_Delay(50);
 	inv_pwm_start_counters();

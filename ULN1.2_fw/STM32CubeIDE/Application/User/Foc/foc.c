@@ -27,8 +27,11 @@ void foc_init(void) {
 }
 
 bool foc_start(void) {
+	inv_start_pwms_and_bootstrap();
+	extern void mc_port_enable_isr(void);
+	mc_port_enable_isr();
+	foc_set_qd_current_ampere(0, 0);
 	bool ret = MC_StartMotor1();
-	HAL_Delay(1);
 	foc_set_qd_current_ampere(0, 0);
 //	foc_set_speed_rpm(0, 0);
 	return ret;

@@ -265,6 +265,8 @@ void start_bringup_task(void const *argument) {
 //	board_enable_foc_isr(false);
 	update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
 	printf("Task bringup started\n");
+	foc_start();
+	printf("Foc started\n");
 	update_current_task_stack_watermark(&bringup_task_stack_free_bytes);
 	(void) argument;
 	while (Mci[M1 ].State != RUN) {
@@ -293,6 +295,29 @@ void start_bringup_task(void const *argument) {
 	measure_cc = 0;
 	write_to_ram = 1;
 	write_to_flash = 0;
+	printf("Retrieving LUT\n");
+	encoder_lut_copy_flash_to_ram();
+	measure_cc = lut_count_empty_slots();
+	printf("LUT copied from flash has %d empty slots", (int) measure_cv);
+	if (measure_cc == 0) {
+		printf("LUT valid, starting current loop with encoder LUT");
+		foc_angle.forced = false;
+		new_mode = 1;
+		Vqd_ol.d = 0;
+		Vqd_ol.q = 5000;
+		amp_q = 0.5f;
+		amp_d = 0.0f;
+	} else {
+		printf("Please fill LUT");
+		foc_angle.forced = true;
+		new_mode = 2;
+		Vqd_ol.d = 0;
+		Vqd_ol.q = 0;
+		amp_q = 0.0f;
+		amp_d = 0.0f;
+		measure_cc = 1;
+//		write_to_flash = 1; // Verify before write
+	}
 	printf("test loop reached\n");
 	for (;;) {
 		if (pwm_freq_khz > 0.0f) {
@@ -308,15 +333,15 @@ void start_bringup_task(void const *argument) {
 			foc_angle.speed = 1;
 			printf("LUT computed\n");
 		}
-		if (measure_cv) {
-			printf("LUT cv gathering\n");
-			lut_fill_by_encoder_cv(3.0f);
-			measure_cv = lut_count_empty_slots();
-			max_diff_abs = 0;
-			printf("LUT cv gathered, missing slots: %d\n", (int) measure_cv);
-			foc_angle.speed = 1;
-			align_meas_distance = -1;
-		}
+		// if (measure_cv) {
+		// 	printf("LUT cv gathering\n");
+		// 	lut_fill_by_encoder_cv(3.0f);
+		// 	measure_cv = lut_count_empty_slots();
+		// 	max_diff_abs = 0;
+		// 	printf("LUT cv gathered, missing slots: %d\n", (int) measure_cv);
+		// 	foc_angle.speed = 1;
+		// 	align_meas_distance = -1;
+		// }
 		if (measure_cc) {
 			measure_cc = false;
 			printf("LUT cc gathering\n");
@@ -393,8 +418,6 @@ void start_bringup_task(void const *argument) {
 		if (new_mode == 1) {
 			foc_set_control_mode(FOC_OPEN_LOOP_CURRENT);
 		} else if (new_mode == 2) {
-			foc_set_control_mode(FOC_OPEN_LOOP_VOLTAGE);
-		} else if (new_mode == 3) {
 			foc_set_control_mode(FOC_OPEN_LOOP_VOLTAGE);
 		}
 

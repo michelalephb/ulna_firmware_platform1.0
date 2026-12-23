@@ -44,23 +44,16 @@ CanHeader can_header = { .addr = 0x110, .dlc = 4, .extended = 1, .remote = 0 };
 uint32_t can_tx_cnt;
 extern void mc_port_init(void);
 void app_main_init(){
-	// The master reset event overwrites these values; they are for sync testing.
-	__HAL_HRTIM_SetCounter(&hhrtim1, HRTIM_TIMERINDEX_TIMER_A, 0x2000);
-	__HAL_HRTIM_SetCounter(&hhrtim1, HRTIM_TIMERINDEX_TIMER_B, 0x3000);
-	__HAL_HRTIM_SetCounter(&hhrtim1, HRTIM_TIMERINDEX_TIMER_C, 0x4000);
-	board_init();
 	inv_set_deadtime(100); // or SW_DEADTIME_NS from MC SDK
 	inv_set_freq(100);
-	inv_start_pwms_and_bootstrap();
-	inv_set_deadtime(100);// todo just make sure
-	inv_set_freq(100);
+	// HRTIM must be initialized first
+	mc_port_init();
+	board_init();
 	board_set_status_led(true);
 	board_can_init();
 	encoders_start(187); // Max from datasheet due to high signal noise. BW:16hz
 	telemetry_init(0.1f, 0.1f);
-	mc_port_init();
 	foc_init();
-	foc_start();
 }
 
 void app_main_example_step(void) {
